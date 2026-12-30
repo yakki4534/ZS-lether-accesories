@@ -94,7 +94,7 @@ const groups = {
     }
     await openMenu(p)
     eq('menu', 'marks the page you are on', await p.locator('.menu [aria-current="page"]').allTextContents(), ['Contact us'])
-    await p.goBack(); await menuShut(p)
+    await p.goBack(); await menuShut(p); await p.waitForTimeout(700)
     check('menu', 'Back closes it', (await p.isVisible('main#about')) && (await scrolls(p)))
     await openMenu(p); await p.locator('.menu a', { hasText: 'Collection' }).click(); await menuShut(p); await p.waitForTimeout(300)
     check('menu', 'Collection opens the collection', await p.evaluate(() => Math.abs(document.querySelector('.collection').getBoundingClientRect().top) < 100))

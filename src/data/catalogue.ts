@@ -158,7 +158,7 @@ const everything: readonly Product[] = [
     outline: { shape: 'case', width: 112, height: 92, radius: 8 },
     finishes: [ESPRESSO, TAN, FOREST],
     shots: {
-      main: { label: 'Open', alt: '{finish} Coin Bifold standing open, its coin pocket and card slots facing us' },
+      main: { label: 'Open', alt: '{finish} Coin Bifold standing open, its coin pocket and card slots facing us and three plain coins in front' },
       alt: { label: 'Closed', alt: '{finish} Coin Bifold closed, seen from the front' },
       detail: { label: 'Coin pocket', alt: 'Close view of the {finish} Coin Bifold’s coin pocket, curved flap and stud' },
     },
@@ -176,7 +176,7 @@ const everything: readonly Product[] = [
     dimensions: [
       { label: 'Width, closed', value: '100 mm' },
       { label: 'Height', value: '78 mm' },
-      { label: 'Depth, empty', value: '16 mm' },
+      { label: 'Depth, empty', value: '14 mm' },
     ],
     outline: { shape: 'case', width: 100, height: 78, radius: 5 },
     finishes: [CHESTNUT, FOREST, BLACK],
@@ -217,19 +217,19 @@ const everything: readonly Product[] = [
     pricePence: 5500,
     line: 'Two cards, a few notes, nothing else.',
     description:
-      'For the evenings when a wallet is too much. Cards slide into the outside, notes fold once under a sprung clip, and the whole thing sits flat in a front pocket.',
-    details: ['Two outer card slots', 'Sprung brass-toned clip inside', 'Slim enough for a front pocket', 'Pressed ZS mark'],
+      'For the evenings when a wallet is too much. Cards slide into the front, notes fold once under a sprung clip on the back, and the whole thing sits flat in a front pocket.',
+    details: ['Two outer card slots', 'Sprung brass-toned clip on the back', 'Slim enough for a front pocket', 'Pressed ZS mark'],
     dimensions: [
-      { label: 'Width, closed', value: '105 mm' },
+      { label: 'Width', value: '105 mm' },
       { label: 'Height', value: '75 mm' },
-      { label: 'Depth, empty', value: '12 mm' },
+      { label: 'Depth, empty', value: '11 mm' },
     ],
     outline: { shape: 'case', width: 105, height: 75, radius: 6 },
     finishes: [COGNAC, BLACK, NAVY],
     shots: {
       main: { label: 'Front', alt: '{finish} Money Clip from the front, one card showing in its outer slot' },
-      alt: { label: 'Open', alt: '{finish} Money Clip open, its brass-toned clip holding a fold of blank paper' },
-      detail: { label: 'Clip', alt: 'Close view of the clip inside the {finish} Money Clip' },
+      alt: { label: 'Back', alt: '{finish} Money Clip from the back, its brass-toned clip holding a fold of blank paper' },
+      detail: { label: 'Clip', alt: 'Close view of the clip on the back of the {finish} Money Clip' },
     },
     pairsWith: ['fold-cardholder', 'classic-watch-strap', 'dress-belt'],
   },
@@ -280,7 +280,7 @@ const everything: readonly Product[] = [
     sizes: WAIST,
     shots: {
       main: { label: 'Coiled', alt: '{finish} Dress Belt coiled on its edge, slim silver-toned buckle at the front' },
-      alt: { label: 'Fastened', alt: '{finish} Dress Belt fastened into a loop' },
+      alt: { label: 'Both ends', alt: '{finish} Dress Belt, its buckle and its pointed tip laid side by side' },
       detail: { label: 'Buckle', alt: 'Close view of the {finish} Dress Belt’s slim buckle and keeper' },
     },
     pairsWith: ['classic-watch-strap', 'money-clip', 'laptop-briefcase'],
@@ -292,8 +292,8 @@ const everything: readonly Product[] = [
     pricePence: 7900,
     line: 'Wide, thick and made for denim.',
     description:
-      'A heavier strap with bold stitching and a roller buckle that lets the leather run through without catching. Stiff for the first week, then it settles to your shape.',
-    details: ['Brass-toned roller buckle', 'Two studs at the buckle end', 'Bold pale stitching', 'Five holes, sized from the middle one'],
+      'A heavier strap with bold stitching and a roller buckle that lets the leather run through without catching. Cut thick, so it holds a straight line through wide belt loops.',
+    details: ['Brass-toned roller buckle', 'Wide leather keeper', 'Bold pale stitching', 'Five holes, sized from the middle one'],
     dimensions: [
       { label: 'Strap width', value: '38 mm' },
       { label: 'Thickness', value: '4 mm' },
@@ -303,9 +303,9 @@ const everything: readonly Product[] = [
     finishes: [TAN, CHESTNUT, BLACK],
     sizes: WAIST,
     shots: {
-      main: { label: 'Fastened', alt: '{finish} Casual Belt fastened into a loose loop, brass-toned roller buckle at the front' },
-      alt: { label: 'Laid out', alt: '{finish} Casual Belt laid in a loose curve, buckle and tip both showing' },
-      detail: { label: 'Buckle', alt: 'Close view of the {finish} Casual Belt’s roller buckle and studs' },
+      main: { label: 'Coiled', alt: '{finish} Casual Belt coiled on its edge, brass-toned roller buckle at the front' },
+      alt: { label: 'Both ends', alt: '{finish} Casual Belt, its buckle and its rounded tip laid side by side' },
+      detail: { label: 'Buckle', alt: 'Close view of the {finish} Casual Belt’s roller buckle and keeper' },
     },
     pairsWith: ['coin-bifold', 'contrast-strap', 'loop-keyring'],
   },
@@ -412,7 +412,7 @@ const everything: readonly Product[] = [
     line: 'One lock, one handle, room for the day.',
     description:
       'A structured case that stands up by the desk and stays square. The front flap closes on a single lock, and there is room behind it for a laptop, a notebook and the charger you nearly left behind.',
-    details: ['Full-width flap with a brass-toned lock', 'Shaped, padded top handle', 'Slip pocket on the back', 'Stands on its own base'],
+    details: ['Full-width flap with a brass-toned lock', 'Shaped, padded top handle', 'Slip pocket on the back', 'Leather key cover on a loop round the handle', 'Stands on its own base'],
     dimensions: [
       { label: 'Width', value: '400 mm' },
       { label: 'Height', value: '300 mm' },
@@ -438,15 +438,15 @@ const everything: readonly Product[] = [
     details: ['Full-length top zip', 'Two bands that run under the bag', 'Handles joined by a wrapped grip', 'Tumbled grain that hides small marks'],
     dimensions: [
       { label: 'Length', value: '420 mm' },
-      { label: 'Height', value: '225 mm' },
-      { label: 'Depth', value: '225 mm' },
+      { label: 'Height, to the zip', value: '214 mm' },
+      { label: 'Depth', value: '214 mm' },
     ],
     outline: { shape: 'bag', width: 420, height: 225, radius: 34 },
     finishes: [CHESTNUT, BLACK, FOREST],
     shots: {
       main: { label: 'Front', alt: '{finish} Hand Carry barrel bag, one round end toward us, handles joined at the top' },
       alt: { label: 'End', alt: '{finish} Hand Carry seen from its round end' },
-      detail: { label: 'Grip', alt: 'Close view of the {finish} Hand Carry’s wrapped grip and studs' },
+      detail: { label: 'Grip', alt: 'Close view of the {finish} Hand Carry’s wrapped, stitched grip' },
     },
     pairsWith: ['travel-wash-bag', 'zip-organiser', 'casual-belt'],
   },
@@ -468,7 +468,7 @@ const everything: readonly Product[] = [
     finishes: [BLACK, NAVY, STONE],
     shots: {
       main: { label: 'Front', alt: '{finish} Slim Folio standing upright, its flap tucked under a leather strap' },
-      alt: { label: 'Open', alt: '{finish} Slim Folio lying down with its flap open and the corner of a blank sheet showing' },
+      alt: { label: 'Open', alt: '{finish} Slim Folio lying down with its flap open and the edge of a blank sheet showing' },
       detail: { label: 'Strap', alt: 'Close view of the {finish} Slim Folio’s tongue tucked under its strap' },
     },
     pairsWith: ['laptop-briefcase', 'zip-pouch', 'classic-watch-strap'],

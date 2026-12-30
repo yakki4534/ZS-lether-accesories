@@ -32,7 +32,7 @@ SHOTS = {
 }
 
 
-for _m in ("goods_wallets", "goods_straps", "goods_bags"):          # each later group of pieces keeps its models, finishes and shots together
+for _m in ("goods_wallets", "goods_straps", "goods_bags", "goods_more"):          # each later group of pieces keeps its models, finishes and shots together
     if os.path.exists(os.path.join(HERE, _m + ".py")):
         _g = __import__(_m)
         BUILD.update(_g.BUILD); FINISHES.update(_g.FINISHES); SHOTS.update(_g.SHOTS)

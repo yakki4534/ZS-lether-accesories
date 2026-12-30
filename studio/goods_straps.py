@@ -389,14 +389,14 @@ DRESS = {  # lining, thread: a shade off the face, never a contrast
 }
 
 
-def dress_belt(finish="black", pose="coil"):
-    lin, tcol = DRESS[finish]
-    w, t = 30.0, 2.8
+def dress_belt(finish="black", pose="coil", casual=False):
+    lin, tcol = ("#a9794c", "#e3d3b4") if casual else DRESS[finish]
+    w, t = (38.0, 3.9) if casual else (30.0, 2.8)
     hw = w / 2
-    e, th, sil = edge_paint(), thread("tone", tcol), metal("silver", "#cfcdc8", .11)
+    e, th, sil = edge_paint(), thread("tone", tcol), metal("brass_", "#b98f4e", .17) if casual else metal("silver", "#cfcdc8", .11)
     L = 985.0 if pose == "coil" else 440.0
     mark = (62.0, 0.0, 12.0, 180)
-    face = leather("db_" + finish, FINISH[finish], grain=.8, stamp=mark, polish=1.35, wave=.18, burnish=.7)
+    face = leather("db_" + finish, FINISH[finish], grain=1.15 if casual else .8, stamp=mark, polish=.95 if casual else 1.35, wave=.24 if casual else .18, burnish=1.0 if casual else .7)
     small = leather("db2_" + finish, FINISH[finish], grain=.8, polish=1.35, wave=.15, burnish=.5)
     back = leather("db3_" + finish, lin, grain=1.0, polish=.5, rough=.55, burnish=.3)
     core = plain("core", "#4a2d1b", rough=.85, spec=.2)
@@ -404,18 +404,18 @@ def dress_belt(finish="black", pose="coil"):
     bar = 1.25
     turn = Turn(1.5, 1.8, 50.0, lambda x: .1 + 1.4 * smooth(9, 0, x) + 1.5 * smooth(42, 33, x))
 
-    out = outline([(turn.end, -hw), (L - 27, -hw), (L, -3.6), (L, 3.6), (L - 27, hw), (turn.end, hw)], [2.5, 13, 5, 5, 13, 2.5], .55)
+    out = outline([(turn.end, -hw), *([(L - 20, -hw), (L, -9), (L, 9), (L - 20, hw)] if casual else [(L - 27, -hw), (L, -3.6), (L, 3.6), (L - 27, hw)]), (turn.end, hw)], [2.5, 13, 9 if casual else 5, 9 if casual else 5, 13, 2.5], .55)
     hwf = half_width(out)
 
     def top(u, v):
         k = np.clip(np.abs(v) / hwf(u), 0, 1)
-        T = 2.25 + 1.05 * (1 - k ** 2.6) * smooth(L, L - 14, u)
+        T = (3.55 + .35 * (1 - k ** 6)) if casual else 2.25 + 1.05 * (1 - k ** 2.6) * smooth(L, L - 14, u)
         T = turn.Tf + (T - turn.Tf) * smooth(0, 16, u)
         return np.where(u < turn.s0, turn.Tf - .8 * smooth(turn.s0 - 28, turn.end, u), T)
     skin = profile(t, top)
 
     if pose == "coil":
-        r0, gap = 31.0, 4.1
+        r0, gap = (36.0, 5.0) if casual else (31.0, 4.1)
         tail = 118.0
         kap = lambda s: 1 / np.sqrt(r0 ** 2 + gap * s / PI) * (1 - 1.10 * smooth(L - tail - 70, L - tail + 40, s))
         p, a = curve(kap, L)
@@ -425,7 +425,7 @@ def dress_belt(finish="black", pose="coil"):
         p -= p[:400].mean(0)
         f = edgewise(Path(p, 4), w, rise=lambda u, q: 4.2 * smooth(170, 14, u), rev=True)
     else:                                                                   # both ends side by side; the rest of the belt lies outside the picture
-        fa = lying(lambda x: 3.9 * smooth(76, 30, x) + .05, L)
+        fa = lying(lambda x: 3.9 * smooth(76, 30, x) + (.95 if casual else .05), L)
 
         def f(V):
             V = np.asarray(V, float)
@@ -434,7 +434,7 @@ def dress_belt(finish="black", pose="coil"):
             return q
     body = lambda V: f(turn(skin(V)))
 
-    d, pitch, dia = 2.7, 3.1, .52
+    d, pitch, dia = (3.6, 4.4, .92) if casual else (2.7, 3.1, .52)
     rows = runs_round(out, d, 14.0, pitch)
     rows.append(across(14.0, hw - d, pitch))
     first = L - 64.0
@@ -446,9 +446,11 @@ def dress_belt(finish="black", pose="coil"):
     sew("st_flap", fr, t - .05, th, body, dia=dia)
     low = [r for r in runs_round(out, d, 52.0, pitch)]
     sew("st_back", low, .16, th, body, dia=dia, side=-1)
-    keeper("keeper", f, 24.0, 7.5, hw + .55, 0.0, 5.9 if pose == "coil" else 5.6, 1.5, [small, e, back, core], r=1.7, bow=.5, crease=(1.35, .16, .28))
+    keeper("keeper", f, 24.0, 12.0 if casual else 7.5, hw + .55, 0.0, (7.4 if casual else 5.9) if pose == "coil" else (7.0 if casual else 5.6), 1.5, [small, e, back, core], r=1.7, bow=.5, crease=(1.35, .16, .28))
     g = tilt(f, 1.5, 0 if pose == "coil" else 3)
     frame_loop("buckle", g, 25.0, hw + 2.55, 6.0, 3.4, 3.1, 2.5, bar, sil, unit(.34), bow=1.1)
+    if casual:                                                              # the far rail turns under the strap
+        lathe("roller", [(-hw - .6, 2.5), (-hw, 2.95), (hw, 2.95), (hw + .6, 2.5)], (-25.0, 0, .2), "v", sil, g, 40)
     prong("prong", g, bar, 25.0, 1.25, (3.0, 2.5, 1.7), (1.0, 1.7, 1.25), sil, arch=1.1, over=1.5, dip=.45)
     return dict(L=L, f=f)
 
@@ -699,6 +701,11 @@ SHOTS = {
                        alt=dict(turn=20, az=0, el=52, fill=1.45, cx=.60, kw=dict(pose="ends")),
                        detail=dict(turn=0, at=(0, 0, 18), off=(-20, -178, 70), lens=100, f=2.2)),
 }
+BUILD["casual-belt"] = lambda finish="tan", pose="coil": dress_belt(finish, pose, casual=True)
+FINISHES["casual-belt"] = ["tan", "chestnut", "black"]
+SHOTS["casual-belt"] = dict(size=160, main=dict(turn=-14, az=-4, el=33, fill=.80),
+                            alt=dict(turn=-160, az=0, el=54, fill=1.40, cx=-.50, kw=dict(pose="ends")),
+                            detail=dict(turn=20, at=(6, 0, 5), off=(-40, -170, 120), lens=100, f=2.4, kw=dict(pose="ends")))
 BUILD.update({"classic-watch-strap": classic_strap, "contrast-strap": contrast_strap})
 FINISHES.update({"classic-watch-strap": ["black", "espresso", "cognac"], "contrast-strap": ["navy", "tan", "forest"]})
 SHOTS.update({

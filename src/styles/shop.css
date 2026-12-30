@@ -586,6 +586,12 @@
   display: flex;
   gap: 0.5rem;
 }
+@media (max-width: 374px) {
+  .sizes-row:has(> :nth-child(6)) {
+    display: grid; /* six sizes: two rows of three on the narrowest phones */
+    grid-template-columns: repeat(3, 4.5rem);
+  }
+}
 .size {
   position: relative;
   flex: 1;
