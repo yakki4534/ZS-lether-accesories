@@ -32,7 +32,8 @@ def clean(im, shadow=1.0, tint=(0x3a, 0x26, 0x1a), strength=.80, vignette=False)
     a = im[..., 3:4]
     pm = np.concatenate([im[..., :3] * a, a], -1)
     gy, gx = np.gradient(ndi.gaussian_filter(a[..., 0], 2.0))
-    peak = ndi.maximum_filter(np.hypot(gx, gy), 13)                 # how sharp is the nearest outline?
+    step = ndi.maximum_filter(a[..., 0], 13) - ndi.minimum_filter(a[..., 0], 13)   # an edge against its own shadow is a smaller step
+    peak = ndi.maximum_filter(np.hypot(gx, gy) / np.maximum(step, .06), 13)         # how sharp is the nearest outline?
     edge = ndi.gaussian_filter(a[..., 0], 2.6)
     edge = (edge > .012) & (edge < .988)
     for sigma, lo, hi in ((1.3, .150, .180), (2.8, .085, .125)):    # light touch on nearly sharp edges, more on soft ones
