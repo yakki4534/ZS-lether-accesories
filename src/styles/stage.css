@@ -20,6 +20,7 @@
 }
 .film {
   position: absolute;
+  transform-origin: 50% 60%;
   will-change: transform;
   pointer-events: none;
 }
@@ -244,10 +245,13 @@
   position: absolute;
   bottom: 12%;
   left: var(--gl);
-  width: 30vw;
+  width: 34vw;
   padding: 0;
 }
 .stills[data-cut='wide'] .still-light .still-copy {
   left: 62vw;
   width: min(calc(38vw - var(--gr)), 28rem);
+}
+.stills[data-cut='wide'] p.still-copy {
+  width: 27vw;
 }

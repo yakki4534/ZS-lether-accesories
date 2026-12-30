@@ -35,13 +35,20 @@ export function frameBox(vw: number, vh: number) {
   const { width: fw, height: fh } = film[cut]
   if (cut === 'tall') {
     const height = (vw * fh) / fw
-    return { cut, width: vw, height, left: 0, top: Math.max(0, (vh - height) * 0.35), fit: 1 }
+    // On squarer upright screens the close-up's seam (70% down the frame) would sit under the caption, so it rides up.
+    const lift = Math.max(0, height * 0.7 - vh * 0.76)
+    return { cut, width: vw, height, left: 0, top: Math.max(0, (vh - height) * 0.35), fit: 1, lift }
   }
   const k = Math.max(vw / fw, vh / fh)
-  return { cut, width: fw * k, height: fh * k, left: (vw - fw * k) / 2, top: (vh - fh * k) / 2, fit: Math.min(1, vw / fw / k) }
+  return { cut, width: fw * k, height: fh * k, left: (vw - fw * k) / 2, top: (vh - fh * k) / 2, fit: Math.min(1, vw / fw / k) * (vh < 500 ? 0.86 : 1), lift: 0 }
 }
+/** 1 while the camera is close, 0 while the whole piece is in view. */
+const closeness = (p: number) => smooth(0.05, 0.15, p) * (1 - smooth(0.5, 0.7, p))
 /** Close views fill the stage; whole-product views fit inside it, so nothing is cropped on squarer screens. */
-export const zoomAt = (p: number, fit: number) => fit + (1 - fit) * smooth(0.05, 0.15, p) * (1 - smooth(0.5, 0.7, p))
+export function frameTransform(p: number, box: { fit: number; lift: number }): string {
+  const c = closeness(p)
+  return `translate3d(0,${(-box.lift * c).toFixed(1)}px,0) scale(${(box.fit + (1 - box.fit) * c).toFixed(4)})`
+}
 
 /**
  * Loads a sequence coarse-to-fine, so scrubbing works after the first few

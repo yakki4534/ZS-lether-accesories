@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
 import { getProduct, HERO_ID, altText } from '../data/catalogue'
 import { film, filmFrame, filmRest } from '../data/media'
-import { clamp01, FILM_END, frameBox, ground, Reel, smooth, zoomAt } from '../lib/film'
+import { clamp01, FILM_END, frameBox, frameTransform, ground, Reel, smooth } from '../lib/film'
 import { useStillEdition } from '../lib/hooks'
 import { formatPence } from '../lib/price'
 import { bagActions, useFinish } from '../lib/store'
@@ -138,7 +138,7 @@ function StageFilm({ onAdded, active }: Props) {
 
     const paint = (x: number) => {
       el.style.backgroundColor = ground(x)
-      frame.current!.style.transform = `scale(${zoomAt(x, box.fit).toFixed(4)})`
+      frame.current!.style.transform = frameTransform(x, box)
       reel.current?.draw(reel.current.frameAt(x))
       // Sharp stills stand in at both ends when they have really arrived; the film covers for them until then.
       const hasFilm = canvas.current!.dataset.ready === '1'

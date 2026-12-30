@@ -283,20 +283,23 @@ button {
     text-underline-offset: 0.4em;
   }
 }
-@media (max-width: 359px) {
+@media (max-width: 374px) {
   .lockup {
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
   .lockup-mark {
-    width: 2.2rem;
+    width: 2.1rem;
   }
   .lockup-zs {
-    font-size: 0.9rem;
-    letter-spacing: 0.09em;
+    font-size: 0.8125rem;
+    letter-spacing: 0.06em;
   }
   .lockup-acc {
-    font-size: 0.625rem;
-    letter-spacing: 0.2em;
+    font-size: 0.5625rem;
+    letter-spacing: 0.15em;
+  }
+  .header-nav {
+    gap: 0.75rem;
   }
   .header-link {
     font-size: 0.9375rem;

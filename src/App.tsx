@@ -117,7 +117,11 @@ function useHomeScroll(hash: string) {
       document.getElementById('page-title')?.focus({ preventScroll: true })
       return
     }
-    if (was.page === 'home') return // the browser follows links within the homepage by itself
+    if (was.page === 'home') {
+      // The browser follows links within the homepage by itself; Back and Forward need a hand.
+      if (link) return
+      return to.at === 'collection' ? toCollection() : jump(0)
+    }
     if (link === '#top') return jump(0)
     const back = saved.current ?? 0
     if (to.at === 'collection' && back < collection.offsetTop - innerHeight / 2) toCollection()

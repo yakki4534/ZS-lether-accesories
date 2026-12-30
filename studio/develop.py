@@ -31,12 +31,14 @@ def load(path):
 def clean(im, shadow=1.0, tint=(0x3a, 0x26, 0x1a), strength=.80, vignette=False):
     a = im[..., 3:4]
     pm = np.concatenate([im[..., :3] * a, a], -1)
-    g = ndi.gaussian_filter(pm, (2.6, 2.6, 0))
     gy, gx = np.gradient(ndi.gaussian_filter(a[..., 0], 2.0))
-    crisp = ndi.binary_dilation(np.hypot(gx, gy) > .105, iterations=9)   # keep well clear of sharp outlines
-    soft = ~crisp & (g[..., 3] > .012) & (g[..., 3] < .988)
-    w = ndi.gaussian_filter(soft.astype(np.float32), 1.2)[..., None]
-    pm = pm * (1 - w) + g * w
+    peak = ndi.maximum_filter(np.hypot(gx, gy), 13)                 # how sharp is the nearest outline?
+    edge = ndi.gaussian_filter(a[..., 0], 2.6)
+    edge = (edge > .012) & (edge < .988)
+    for sigma, lo, hi in ((1.3, .150, .180), (2.8, .085, .125)):    # light touch on nearly sharp edges, more on soft ones
+        w = np.clip((hi - peak) / (hi - lo), 0, 1) * edge
+        w = ndi.gaussian_filter(w.astype(np.float32), 1.5)[..., None]
+        pm = pm * (1 - w) + ndi.gaussian_filter(pm, (sigma, sigma, 0)) * w
     a = pm[..., 3:4]
     rgb = pm[..., :3] / np.maximum(a, 1e-4)
     lum = rgb.max(-1, keepdims=True)
