@@ -115,6 +115,7 @@ function StageFilm({ onAdded, active }: Props) {
     let run = 1
     let box = frameBox(innerWidth, innerHeight)
     let settled = false
+    const arrived = performance.now()
 
     const measure = () => {
       const r = el.getBoundingClientRect()
@@ -163,7 +164,9 @@ function StageFilm({ onAdded, active }: Props) {
       raf = 0
       const target = clamp01((scrollY - top) / run)
       const gap = target - p.current
-      const next = !settled || Math.abs(gap) < 0.0008 ? target : p.current + gap * 0.28
+      // On arrival the page may still be moving to a remembered position: go straight there, without replaying the film.
+      const direct = !settled || Math.abs(gap) < 0.0008 || performance.now() - arrived < 300
+      const next = direct ? target : p.current + gap * 0.28
       settled = true
       p.current = next
       paint(next)

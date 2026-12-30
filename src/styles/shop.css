@@ -420,7 +420,7 @@
   display: grid;
   place-items: center;
   min-height: 3rem;
-  border: 1px solid #a8998a;
+  border: 1px solid #8c7c6e;
   color: var(--text-strong);
   transition: background-color 0.2s, color 0.2s;
 }

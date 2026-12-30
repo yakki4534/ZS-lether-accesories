@@ -139,8 +139,8 @@ const groups = {
       await closeBag(p)
       await p.locator('.stage .buy-actions .link').click(); await p.waitForSelector('.product')
       eq('stage', `${name}: finish carries to the product page`, await p.evaluate(() => document.querySelector('.product .swatch input:checked').value), 'espresso')
-      await p.goBack(); await p.waitForSelector('.product', { state: 'detached' }); await p.waitForTimeout(400)
-      check('stage', `${name}: Back returns to the settled stage`, (await state()).text[3] > 0.95)
+      await p.goBack(); await p.waitForSelector('.product', { state: 'detached' }); await p.waitForTimeout(50)
+      check('stage', `${name}: Back returns straight to the settled stage`, (await state()).text[3] > 0.95)
       if (opt === PHONE) {
         await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(500)
         const s = await state(); check('stage', 'phone: turning the phone keeps a picture', s.picture)

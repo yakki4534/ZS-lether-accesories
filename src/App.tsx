@@ -96,6 +96,10 @@ function useHomeScroll(hash: string) {
     // Returns nothing on purpose: newer browsers hand back a promise from scrollTo, which React would take for a cleanup.
     const jump = (top: number): void => {
       void scrollTo({ top, behavior: 'instant' })
+      // A smooth scroll that was still under way can land one more frame after this.
+      requestAnimationFrame(() => {
+        if (Math.abs(scrollY - top) > 1) void scrollTo({ top, behavior: 'instant' })
+      })
     }
     const collection = document.getElementById('collection')!
     const toCollection = (): void => void collection.scrollIntoView({ behavior: 'instant' })
