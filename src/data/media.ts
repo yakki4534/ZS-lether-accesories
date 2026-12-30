@@ -8,20 +8,18 @@ export const stillSet = (product: string, finish: string, shot: ShotId) =>
 export const chip = (leather: LeatherId) => `./media/leather/${leather}.webp`
 
 export type Cut = 'wide' | 'tall'
-/** Film frames are RGBA so the page colour can change behind the picture. */
+/** The film's shape. Frames are RGBA so the page colour can change behind the picture; each pack knows its own size and frame count. */
 export const film = {
-  wide: { width: 1280, height: 720, frames: 64 },
-  tall: { width: 640, height: 1138, frames: 52 },
+  wide: { width: 1280, height: 720 },
+  tall: { width: 640, height: 1138 },
 } as const
 /** Finishes whose whole film has been shot. The others show their opening and closing pictures instead. */
 const FILMED: readonly string[] = ['cognac', 'espresso', 'black']
 export const isFilmed = (finish: string) => FILMED.includes(finish)
-/** The two frames that stand for the film when nothing may move. Shot for every finish. */
-export const stillFrames = { wide: { edge: 22, fold: 42 }, tall: { edge: 18, fold: 34 } } as const
 /** A whole film in one file, made by studio/pack.py. */
 export const filmPack = (cut: Cut, finish: string) => `./media/film/${cut}-${finish}.bin`
-export const filmFrame = (cut: Cut, finish: string, i: number) => `./media/film/${cut}/${finish}/${String(i).padStart(3, '0')}.webp`
-export const filmRest = (cut: Cut, finish: string, which: 'open' | 'close') => `./media/film/${cut}/${finish}-${which}.webp`
+/** Single sharp pictures: the film's two ends, and two views from the middle for when nothing may move. */
+export const filmRest = (cut: Cut, finish: string, which: 'open' | 'edge' | 'fold' | 'close') => `./media/film/${cut}/${finish}-${which}.webp`
 export const travelScene = (cut: Cut) => `./media/travel-${cut}.webp`
 
 /** The close-up on the homepage: each surface shot under the same four lights. */

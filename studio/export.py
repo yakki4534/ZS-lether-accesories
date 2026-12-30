@@ -2,8 +2,8 @@
 import glob, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
 from develop import *
+from timing import positions
 
-COUNT = {"wide": 80, "tall": 68}   # frames in the film being exported
 
 
 def save(im, path, q=80, size=None, alpha=85):
@@ -22,8 +22,8 @@ def over_dark(im):
 def job(a):
     kind, src, dst, x = a
     if kind == "film":
-        cut, i, fin = x
-        p = .9 * i / (COUNT[cut] - 1)
+        cut, at, fin = x
+        p = at
         save(falloff(grade(clean(load(src), ss(.56, .78, p), foot=True), sat=1 + .1 * ss(.56, .78, p), deep=1 + (DEEP.get(fin, 1.0) - 1) * ss(.56, .78, p)), .50 * (1 - ss(.55, .78, p)), fin == "black"), dst, 76, alpha=100 if p > .55 else 85)   # soft shadows band otherwise
     elif kind == "still":
         im = grade(clean(load(src), vignette=True), deep=DEEP.get(x, 1.0))
@@ -43,10 +43,10 @@ def jobs(src, out):
     J = []
     for f in sorted(glob.glob(f"{src}/film/*.png")):
         cut, fin, i = re.match(r"(\w+)_(\w+)_(\d+)\.png", os.path.basename(f)).groups()
-        J.append(("film", f, f"{out}/film/{cut}/{fin}/{i}.webp", (cut, int(i), fin)))
+        J.append(("film", f, f"{out}/film/{cut}/{fin}/{i}.webp", (cut, float(positions(cut)[int(i)]), fin)))
     for f in sorted(glob.glob(f"{src}/hires/*.png")):
         cut, fin, i = re.match(r"(\w+)_(\w+)_(\d+)\.png", os.path.basename(f)).groups()
-        J.append(("film", f, f"{out}/film/{cut}/{fin}-{'open' if int(i) == 0 else 'close'}.webp", (cut, int(i), fin)))
+        J.append(("film", f, f"{out}/film/{cut}/{fin}-{'open' if int(i) == 0 else 'close'}.webp", (cut, float(positions(cut)[int(i)]), fin)))
     for f in sorted(glob.glob(f"{src}/stills/*.png")):
         pid, fin, shot = os.path.basename(f)[:-4].rsplit("_", 2)
         tone = fin

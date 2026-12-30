@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
 import { getProduct, HERO_ID, altText } from '../data/catalogue'
-import { film, filmFrame, filmRest, isFilmed, stillFrames } from '../data/media'
-import { clamp01, FILM_END, frameBox, frameTransform, ground, Reel, smooth } from '../lib/film'
+import { film, filmRest, isFilmed } from '../data/media'
+import { clamp01, FILM_END, frameBox, frameTransform, ground, pace, Playhead, Reel, smooth } from '../lib/film'
 import { useStillEdition } from '../lib/hooks'
 import { formatPence } from '../lib/price'
 import { bagActions, useFinish } from '../lib/store'
@@ -13,8 +13,6 @@ const hero = getProduct(HERO_ID)
 /** Loaded and decodable: a failed image also reports itself as complete. */
 const usable = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
 
-/** How long the film takes to catch up with the finger: enough to smooth a wheel, too short to feel late. */
-const EASE_MS = 50
 
 interface Props {
   onAdded: () => void
@@ -104,6 +102,7 @@ function StageFilm({ onAdded, active }: Props) {
   const footPart = useRef<HTMLDivElement>(null)
   const reel = useRef<Reel | null>(null)
   const p = useRef(0)
+  const head = useRef(new Playhead())
   const wake = useRef<() => void>(() => {})
   const [cut, setCut] = useState(() => frameBox(innerWidth, innerHeight).cut)
   const [painted, setPainted] = useState(false)
@@ -145,7 +144,7 @@ function StageFilm({ onAdded, active }: Props) {
     const paint = (x: number) => {
       el.style.backgroundColor = ground(x)
       frame.current!.style.transform = frameTransform(x, box)
-      reel.current?.draw(reel.current.frameAt(x))
+      reel.current?.draw(x)
       // Sharp stills stand in at both ends when they have really arrived; the film covers for them until then.
       const hasFilm = !!canvas.current!.dataset.ready
       const opening = usable(openImg.current!) && (hasFilm ? x < 0.004 : x < 0.6 || !usable(closeImg.current!))
@@ -176,15 +175,14 @@ function StageFilm({ onAdded, active }: Props) {
       const dt = Math.min(64, Math.max(1, now - before))
       before = now
       const target = clamp01((scrollY - top) / run)
-      const gap = target - p.current
       // On arrival the page may still be moving to a remembered position: go straight there, without replaying the film.
-      const direct = !settled || Math.abs(gap) < 0.0008 || performance.now() - arrived < 300
-      // Eased by elapsed time, so the film moves at the same pace on 60 and 120 Hz screens.
-      const next = direct ? target : p.current + gap * (1 - Math.exp(-dt / EASE_MS))
+      const away = scrollY < top - innerHeight || scrollY > top + run + innerHeight
+      if (!settled || away || performance.now() - arrived < 300) head.current.jump(target)
+      else head.current.follow(target, dt)
       settled = true
-      p.current = next
-      paint(next)
-      if (Math.abs(target - next) > 0) kick()
+      p.current = pace(box.cut, head.current.at)
+      paint(p.current)
+      if (head.current.at !== target) kick()
     }
     const kick = () => {
       if (raf) return
@@ -226,8 +224,7 @@ function StageFilm({ onAdded, active }: Props) {
     let made: Reel | null = null
     const begin = () => {
       if (stopped) return
-      const start = Math.round(clamp01(p.current / FILM_END) * (film[cut].frames - 1))
-      made = new Reel(c, cut, finish.id, start, () => {
+      made = new Reel(c, cut, finish.id, p.current, () => {
         c.dataset.ready = finish.id
         setPainted(true)
         wake.current()
@@ -320,7 +317,6 @@ function StageStills({ onAdded, active }: Props) {
     }
   }, [active])
   const { width, height } = film[cut]
-  const { edge, fold } = stillFrames[cut]
   return (
     <section className="stills" data-cut={cut} aria-label={hero.name}>
       <div ref={dark} className="stills-dark">
@@ -331,11 +327,11 @@ function StageStills({ onAdded, active }: Props) {
           </div>
         </div>
         <div className="still-panel">
-          <img width={width} height={height} src={filmFrame(cut, finish.id, edge)} alt={altText(hero, finish, 'detail')} />
+          <img width={width} height={height} src={filmRest(cut, finish.id, 'edge')} alt={altText(hero, finish, 'detail')} />
           <p className="still-copy display-2">Follow the edge.</p>
         </div>
         <div className="still-panel">
-          <img width={width} height={height} src={filmFrame(cut, finish.id, fold)} alt={altText(hero, finish, 'alt')} />
+          <img width={width} height={height} src={filmRest(cut, finish.id, 'fold')} alt={altText(hero, finish, 'alt')} />
           <p className="still-copy display-2">Four cards. One fold.</p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 /* The stage: a pinned picture whose surroundings warm from studio dark to daylight. */
 .stage {
-  --run: 185vh;
+  --run: 420vh;
   position: relative;
   height: calc(100vh + var(--run));
   height: calc(100svh + var(--run));
@@ -8,7 +8,7 @@
 }
 @media (max-width: 760px) {
   .stage {
-    --run: 150vh;
+    --run: 360vh;
   }
 }
 .stage-pin {

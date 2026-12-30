@@ -1,4 +1,5 @@
 import { film, filmPack, type Cut } from '../data/media'
+import { PACE } from '../data/pace'
 
 export const FILM_END = 0.9 // the picture is at rest from here on
 
@@ -7,6 +8,40 @@ export function smooth(a: number, b: number, x: number): number {
   const t = clamp01((x - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
+
+/** Turns distance scrolled (0 to 1) into film position, so the picture moves at an even speed under the finger. */
+export function pace(cut: Cut, x: number): number {
+  const at = PACE[cut]
+  const last = at.length - 1
+  if (x >= at[last]!) return FILM_END + ((x - at[last]!) / (1 - at[last]!)) * (1 - FILM_END)
+  let k = 1
+  while (at[k]! < x) k++
+  return (k - 1 + (x - at[k - 1]!) / (at[k]! - at[k - 1]!)) * (FILM_END / last)
+}
+
+/** A playhead on a soft spring: it follows the finger closely, never jerks, and never races through the film. */
+export class Playhead {
+  at = 0
+  private speed = 0
+  follow(target: number, ms: number): void {
+    const gap = this.at - target
+    const pull = (this.speed + gap / SPRING_MS) * ms
+    const fade = Math.exp(-ms / SPRING_MS)
+    const next = target + (gap + pull) * fade
+    const most = ms / QUICKEST_MS
+    const step = Math.min(most, Math.max(-most, next - this.at))
+    this.speed = step === next - this.at ? (this.speed - pull / SPRING_MS) * fade : step / ms
+    this.at += step
+    if (Math.abs(this.at - target) < 0.0002 && Math.abs(this.speed) < 0.00001) this.jump(target)
+  }
+  jump(target: number): void {
+    this.at = target
+    this.speed = 0
+  }
+}
+const SPRING_MS = 80
+/** However hard the flick, the whole film takes at least this long. */
+const QUICKEST_MS = 1500
 
 type RGB = readonly [number, number, number]
 /** Studio dark warms through leather tones into daylight. Mirrors `ground` in studio/develop.py. */
@@ -36,54 +71,77 @@ export function frameBox(vw: number, vh: number) {
   if (cut === 'tall') {
     const height = (vw * fh) / fw
     // On squarer upright screens the close-up's seam (70% down the frame) would sit under the caption, so it rides up.
-    const lift = Math.max(0, height * 0.7 - vh * 0.76)
-    return { cut, width: vw, height, left: 0, top: Math.max(0, (vh - height) * 0.35), fit: 1, lift }
+    // On taller ones there is space above the frame, so it rides up to run off the top of the screen.
+    const top = Math.max(0, (vh - height) * 0.35)
+    const lift = Math.max(top, height * 0.7 - vh * 0.76)
+    return { cut, width: vw, height, left: 0, top, fit: 1, lift }
   }
   const k = Math.max(vw / fw, vh / fh)
   return { cut, width: fw * k, height: fh * k, left: (vw - fw * k) / 2, top: (vh - fh * k) / 2, fit: Math.min(1, vw / fw / k) * (vh < 500 ? 0.86 : 1), lift: 0 }
 }
 /** 1 while the camera is close, 0 while the whole piece is in view. */
 const closeness = (p: number) => smooth(0.05, 0.15, p) * (1 - smooth(0.5, 0.7, p))
-/** Close views fill the stage; whole-product views fit inside it, so nothing is cropped on squarer screens. */
+/** Close views more than fill the stage, which hides the slivers a carried frame leaves at its edges; whole-product views fit inside it, so nothing is cropped on squarer screens. */
 export function frameTransform(p: number, box: { fit: number; lift: number }): string {
   const c = closeness(p)
-  return `translate3d(0,${(-box.lift * c).toFixed(1)}px,0) scale(${(box.fit + (1 - box.fit) * c).toFixed(4)})`
+  return `translate3d(0,${(-box.lift * c).toFixed(1)}px,0) scale(${(box.fit + (1.03 - box.fit) * c).toFixed(4)})`
 }
 
-/** Frames kept decoded on either side of the playhead. Phones drop decoded pictures, and decoding one mid-scroll drops a frame. */
+/** Frames kept decoded around the playhead. Phones drop decoded pictures, and decoding one mid-scroll drops a frame. */
 const AHEAD = 7
+const BEHIND = 2
+/** Frames further apart than this are too different to be drawn as one. */
+const NEAR = 4
+
+/** A 2D affine map, a b c d e f, in fractions of the frame. */
+export type Warp = readonly [number, number, number, number, number, number]
+interface Frame {
+  /** Its film position. */
+  p: number
+  /** Where the leather sits in it. See studio/pace.py. */
+  warp: Warp
+  picture?: HTMLImageElement
+}
+
+/** The map that carries a picture from where the leather was to where it is now: `to` after the inverse of `from`. */
+export function carry(from: Warp, to: Warp): Warp {
+  const [a, b, c, d, e, f] = from
+  const det = a * d - b * c
+  const ia = d / det
+  const ib = -b / det
+  const ic = -c / det
+  const id = a / det
+  const ie = -(ia * e + ic * f)
+  const jf = -(ib * e + id * f)
+  const [A, B, C, D, E, F] = to
+  return [A * ia + C * ib, B * ia + D * ib, A * ic + C * id, B * ic + D * id, A * ie + C * jf + E, B * ie + D * jf + F]
+}
 
 /**
  * Streams a film from its pack (studio/pack.py), coarse frames first, so scrubbing works after the first few
- * arrive and sharpens as the rest follow. If the pack cannot be had, the stage keeps its opening and closing pictures. Frames near the playhead are
- * held ready to draw, so painting one costs a copy and never a decode.
+ * arrive and sharpens as the rest follow. If the pack cannot be had, the stage keeps its opening and closing pictures.
+ *
+ * Between two frames, both are carried to the exact position the camera would have had and dissolved into one another,
+ * so the picture moves with every pixel scrolled and not only when the next frame is due.
  */
 export class Reel {
-  private readonly images = new Map<number, HTMLImageElement>()
+  private frames: Frame[] = []
   private readonly ready = new Map<number, ImageBitmap>()
   private readonly decoding = new Set<number>()
   private readonly ctx: CanvasRenderingContext2D | null
   private readonly request = new AbortController()
-  private readonly last: number
-  private shown = -1
-  private wanted = 0
+  private shown = ''
+  private wanted: number
+  private near = 0
   private heading = 1
   private alive = true
-  private readonly cut: Cut
+  private readonly canvas: HTMLCanvasElement
   private readonly onFirstPaint: () => void
 
   constructor(canvas: HTMLCanvasElement, cut: Cut, finish: string, start: number, onFirstPaint: () => void) {
-    this.cut = cut
+    this.canvas = canvas
     this.onFirstPaint = onFirstPaint
-    const { width, height, frames } = film[cut]
-    if (canvas.width !== width || canvas.height !== height) {
-      // Resizing clears the canvas, so only do it when the cut really changes.
-      canvas.width = width
-      canvas.height = height
-      delete canvas.dataset.ready
-    }
     this.ctx = canvas.getContext('2d')
-    this.last = frames - 1
     this.wanted = start
     this.load(filmPack(cut, finish)).catch(() => {})
   }
@@ -109,21 +167,26 @@ export class Reel {
       }
       return true
     }
-    const word = (i: number) => new DataView(bytes.buffer).getUint32(i * 4, true)
     if (!(await upTo(4))) return
-    const count = word(0)
-    if (count > this.last + 1 || !(await upTo(4 + count * 8))) return // not a film
-    const list = Array.from({ length: count }, (_, k) => [word(1 + k * 2), word(2 + k * 2)] as const)
-    let at = 4 + count * 8
-    for (const [i, length] of list) {
+    const count = new DataView(bytes.buffer).getUint32(0, true)
+    if (count > 999 || !(await upTo(4 + count * HEAD))) return // not a film
+    const view = new DataView(bytes.buffer)
+    const list = Array.from({ length: count }, (_, k) => {
+      const n = (i: number) => view.getFloat32(4 + k * HEAD + i * 4, true)
+      const frame: Frame = { p: n(0), warp: [n(1), n(2), n(3), n(4), n(5), n(6)] }
+      return { frame, length: view.getUint32(4 + k * HEAD + 28, true) }
+    })
+    this.frames = list.map((x) => x.frame).sort((a, b) => a.p - b.p)
+    let at = 4 + count * HEAD
+    for (const { frame, length } of list) {
       if (!(await upTo(at + length))) return
-      await this.add(i, new Blob([bytes.slice(at, at + length)], { type: 'image/webp' }))
+      await this.add(frame, new Blob([bytes.slice(at, at + length)], { type: 'image/webp' }))
       if (!this.alive) return
       at += length
     }
   }
 
-  private async add(i: number, picture: Blob): Promise<void> {
+  private async add(frame: Frame, picture: Blob): Promise<void> {
     const img = new Image()
     img.decoding = 'async'
     img.src = URL.createObjectURL(picture)
@@ -133,37 +196,29 @@ export class Reel {
       return URL.revokeObjectURL(img.src) // a damaged frame is skipped; its neighbours cover for it
     }
     if (!this.alive) return URL.revokeObjectURL(img.src)
-    this.images.set(i, img)
-    if (this.shown < 0 || Math.abs(i - this.wanted) < Math.abs(this.shown - this.wanted)) this.draw(this.wanted)
-    else this.prepare()
-  }
-
-  private nearest(target: number): number {
-    for (let d = 0; d <= this.last; d++) {
-      if (this.images.has(target - d)) return target - d
-      if (this.images.has(target + d)) return target + d
-    }
-    return -1
+    frame.picture = img
+    this.draw(this.wanted)
   }
 
   /** Decodes the frames about to be needed, those ahead of the scroll first, and lets go of the ones left behind. */
   private prepare(): void {
     if (typeof createImageBitmap !== 'function') return
+    const useful = (i: number) => (i - this.near) * this.heading <= AHEAD + 1 && (this.near - i) * this.heading <= BEHIND + 1
     for (const [i, bitmap] of this.ready) {
-      if (Math.abs(i - this.wanted) > AHEAD + 2) {
+      if (!useful(i)) {
         bitmap.close()
         this.ready.delete(i)
       }
     }
     for (let d = 0; d <= AHEAD; d++) {
-      for (const i of d ? [this.wanted + d * this.heading, this.wanted - d * this.heading] : [this.wanted]) {
-        const img = this.images.get(i)
+      for (const i of d && d <= BEHIND ? [this.near + d * this.heading, this.near - d * this.heading] : [this.near + d * this.heading]) {
+        const img = this.frames[i]?.picture
         if (!img || this.ready.has(i) || this.decoding.has(i)) continue
         if (this.decoding.size >= 4) return
         this.decoding.add(i)
         createImageBitmap(img)
           .then((bitmap) => {
-            if (this.alive && Math.abs(i - this.wanted) <= AHEAD + 2) this.ready.set(i, bitmap)
+            if (this.alive && useful(i)) this.ready.set(i, bitmap)
             else bitmap.close()
           })
           .catch(() => {}) // the plain picture is drawn instead
@@ -175,28 +230,89 @@ export class Reel {
     }
   }
 
-  draw(target: number): void {
-    if (target !== this.wanted) this.heading = target > this.wanted ? 1 : -1
-    this.wanted = target
-    const i = this.nearest(target)
-    if (i < 0 || i === this.shown || !this.ctx) return
-    const first = this.shown < 0
-    this.shown = i
-    const { width, height } = film[this.cut]
-    this.ctx.clearRect(0, 0, width, height)
-    this.ctx.drawImage(this.ready.get(i) ?? this.images.get(i)!, 0, 0, width, height)
-    this.prepare()
-    if (first) this.onFirstPaint()
+  /** Where the leather is at film position p, from the two frames around it, loaded or not. */
+  private warpAt(p: number, k: number): Warp {
+    const a = this.frames[k]!
+    const b = this.frames[k + 1]
+    if (!b) return a.warp
+    const t = clamp01((p - a.p) / (b.p - a.p))
+    return a.warp.map((v, i) => v + (b.warp[i]! - v) * t) as unknown as Warp
   }
 
-  frameAt = (p: number) => Math.round(clamp01(p / FILM_END) * this.last)
+  draw(p: number): void {
+    if (p !== this.wanted) this.heading = p > this.wanted ? 1 : -1
+    this.wanted = p
+    const { ctx, frames, canvas } = this
+    if (!ctx || !frames.length) return
+    let k = 0
+    while (k < frames.length - 1 && frames[k + 1]!.p <= p) k++
+    this.near = k
+    let i = k
+    while (i >= 0 && !frames[i]!.picture) i--
+    let j = k + 1
+    while (j < frames.length && !frames[j]!.picture) j++
+    const a = frames[i]
+    const b = frames[j]
+    if (!a && !b) return
+    const parts: [number, number][] = [] // which frames, and how much of each
+    if (a && b && j - i <= NEAR) {
+      const t = clamp01((p - a.p) / (b.p - a.p))
+      if (t < 0.999) parts.push([i, 1 - t])
+      if (t > 0.001) parts.push([j, t])
+    } else parts.push([!b || (a && p - a.p < b.p - p) ? i : j, 1])
+    const key = `${parts.join()}@${parts.length > 1 ? p.toFixed(5) : ''}`
+    if (key !== this.shown) {
+      const first = !this.shown
+      this.shown = key
+      const { naturalWidth: w, naturalHeight: h } = (a ?? b)!.picture!
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      ctx.globalCompositeOperation = 'lighter' // the shares add up to one whole picture, shadows included
+      const now = this.warpAt(p, k)
+      const place = (n: number, share: number) => {
+        ctx.globalAlpha = share
+        ctx.drawImage(this.ready.get(n) ?? frames[n]!.picture!, 0, 0, w, h)
+      }
+      if (parts.length === 1) place(parts[0]![0], 1)
+      else {
+        const maps = parts.map(([n]) => {
+          const [m11, m12, m21, m22, dx, dy] = carry(frames[n]!.warp, now)
+          return new DOMMatrix([m11, (m12 * h) / w, (m21 * w) / h, m22, dx * w, dy * h])
+        })
+        parts.forEach(([n, share], x) => {
+          const other = 1 - x
+          ctx.setTransform(maps[x])
+          place(n, share)
+          // Where the other frame has run out of picture, this one fills in for it.
+          ctx.save()
+          ctx.setTransform(1, 0, 0, 1, 0, 0)
+          ctx.beginPath()
+          ctx.rect(0, 0, w, h)
+          ctx.setTransform(maps[other])
+          ctx.rect(0, 0, w, h)
+          ctx.clip('evenodd')
+          ctx.setTransform(maps[x])
+          place(n, parts[other]![1])
+          ctx.restore()
+        })
+      }
+      if (first) this.onFirstPaint()
+    }
+    this.prepare()
+  }
 
   stop(): void {
     this.alive = false
     this.request.abort()
-    for (const img of this.images.values()) URL.revokeObjectURL(img.src)
-    this.images.clear()
+    for (const { picture } of this.frames) if (picture) URL.revokeObjectURL(picture.src)
+    this.frames = []
     for (const bitmap of this.ready.values()) bitmap.close()
     this.ready.clear()
   }
 }
+/** Bytes that describe one frame at the head of a pack. */
+const HEAD = 32
