@@ -42,6 +42,9 @@ def card(name, hexcol, z, y, warp=stand, x=0.0, rough=0.35, stripe=None):
     return ob
 
 
+CARD_STONE, CARD_IVORY = "#8d6a38", "#d9cbb0"
+
+
 def cardholder(finish="cognac", quality=1.0):
     e, th, _ = common()
     W, H, t = 102.0, 74.0, 1.15
@@ -51,9 +54,9 @@ def cardholder(finish="cognac", quality=1.0):
     A = math.pi * (Ri + t / 2)
     fl, fr = 43.0, 31.0       # front flap: left / right height of the diagonal
     al, ar = 60.0, 48.0       # slot A
-    lea = leather("lea_" + finish, FINISH[finish], rough=0.40,
+    lea = leather("lea_" + finish, FINISH[finish],
                   stamp=(-31.0, A + 11.5, 15.0, 0))
-    lea2 = leather("lea2_" + finish, FINISH[finish], rough=0.40)
+    lea2 = leather("lea2_" + finish, FINISH[finish])
     M = [lea, e]
     step = 0.40 / quality
     sx, pitch = W / 2 - 3.3, 3.35
@@ -98,10 +101,10 @@ def cardholder(finish="cognac", quality=1.0):
     runs = [np.array([(sgn * sx, y) for y in ys]) for sgn in (-1, 1)]
     stitches("st_front", runs, ztop, th, warp=stand, dia=0.66)
     stitches("st_back", runs, lambda p: np.full(len(p), -(Ri + t) + 0.18), th, warp=stand, dia=0.66, side=-1)
-    c1 = card("card_stone", "#8a6c3c", -Ri + 0.0 - 0.38, 28.5, x=0.4)
+    c1 = card("card_stone", CARD_STONE, -Ri + 0.0 - 0.38, 28.5, x=0.4)
     c1.location.y += 0.0
     # slot card sits between the back pocket panel and slot A
-    c2 = card("card_ivory", "#dcc9a4", zA + 0.10, 200.0, x=-0.3)
+    c2 = card("card_ivory", CARD_IVORY, zA + 0.10, 200.0, x=-0.3)
     return dict(slot_card=c2, back_card=c1, slot_y=10.5, W=W, H=H)
 
 
@@ -116,14 +119,33 @@ def cube(cx, cy, cz, sx, sy, sz):
     return v * (sx, sy, sz) + (cx, cy, cz), CUBE_F
 
 
+def bevel(cx, cy, cz, sx, sy, sz, b):
+    """Block with chamfered edges, so every tooth catches a line of light."""
+    V, F = [], []
+    lv = [(-sz / 2, b), (-sz / 2 + b, 0), (sz / 2 - b, 0), (sz / 2, b)]
+    for z, i in lv:
+        x, y = sx / 2 - i, sy / 2 - i
+        c = b * .8
+        V += [(-x + c, -y, z), (x - c, -y, z), (x, -y + c, z), (x, y - c, z), (x - c, y, z), (-x + c, y, z), (-x, y - c, z), (-x, -y + c, z)]
+    for r in range(3):
+        F += [(r * 8 + j, r * 8 + (j + 1) % 8, (r + 1) * 8 + (j + 1) % 8, (r + 1) * 8 + j) for j in range(8)]
+    F += [tuple(range(7, -1, -1)), tuple(range(24, 32))]
+    return np.array(V) + (cx, cy, cz), F
+
+
 def zipper(x0, x1, y, z, warp, slider_x, br, tape_mat, tape_w=13.0, pull=None, tooth=1.0):
     """Closed zip running along x at height y; lies in the local x/y plane."""
     o = outline([(x0, y - tape_w / 2), (x1, y - tape_w / 2), (x1, y + tape_w / 2), (x0, y + tape_w / 2)], 0.5, 2.0)
     panel("tape", o, 0.7, [tape_mat, tape_mat], z0=z, warp=warp, edge_mat=False, grid=4)
-    parts, p = [], 1.45 * tooth
+    parts, p = [], 1.22 * tooth
     for i, x in enumerate(np.arange(x0 + 1, x1 - 1, p)):
-        v, f = cube(x, y + (0.75 if i % 2 else -0.75) * tooth, z + 1.15, 1.0 * tooth, 3.0 * tooth, 1.5 * tooth)
-        parts.append((warp(v), f))
+        sg = 1 if i % 2 else -1
+        for v, f in (bevel(x, y + sg * 1.95 * tooth, z + 1.05, 1.62 * tooth, 1.7 * tooth, 1.9 * tooth, .30 * tooth),
+                     bevel(x, y + sg * .55 * tooth, z + 1.05, .98 * tooth, 2.6 * tooth, 1.62 * tooth, .24 * tooth)):
+            parts.append((warp(v), f))
+    for sg in (-1, 1):                                                  # corded edge of the tape
+        c = np.arange(x0 + 1, x1 - 1, 1.6)
+        tube("cord", warp(np.c_[c, np.full(len(c), y + sg * 2.95 * tooth), np.full(len(c), z + .75)]), .62 * tooth, tape_mat, nt=10)
     merge("teeth", parts, br)
 
     def loc(V):  # slider-local -> panel space
@@ -171,7 +193,7 @@ def book(finish, W, H, t, alpha, slots, stamp, front_pocket=None, passport=False
     """W x H is the closed size. alpha = opening angle in degrees."""
     e, th, _ = common()
     lea = leather("bk_" + finish, FINISH[finish], stamp=stamp)
-    lin = leather("bk2_" + finish, FINISH[finish], rough=.44)
+    lin = leather("bk2_" + finish, FINISH[finish])
     Phi = math.pi - math.radians(alpha)
     a = spine
     R = 2 * a / Phi
@@ -255,7 +277,7 @@ def book(finish, W, H, t, alpha, slots, stamp, front_pocket=None, passport=False
 
 def bifold(finish="espresso", alpha=50, cards=True):
     return book(finish, 112.0, 92.0, 1.35, alpha, [66.0, 50.0, 34.0], (90.0, 15.5, 14.0, 0),
-                cards=[("#dcc9a4", 9), ("#8a6c3c", 8)] if cards else ())
+                cards=[(CARD_IVORY, 9), (CARD_STONE, 8)] if cards else ())
 
 
 def passport_cover(finish="forest", alpha=42):
@@ -398,14 +420,14 @@ def buckle(f, u, t, w, br, e, th, lea):
     o = Outline([(0, -hw), (30, -hw), (30, hw), (0, hw)], [2.5, 12, 12, 2.5], .8).pts + (u, 0)
     P = np.c_[o, np.full(len(o), 0.9)]
     n = inward_normals(o)
-    sec = section(5.4, 4.2, 1.5)
+    sec = section(4.7, 3.9, 1.75)
     A = np.c_[-n, np.zeros(len(n))]; Bv = np.tile([0, 0, 1.0], (len(n), 1))
     V = [P[i] + np.outer(sec[:, 0], A[i]) + np.outer(sec[:, 1], Bv[i]) for i in range(len(P))]
     k = len(sec); m = len(P)
     F = [(i * k + j, i * k + (j + 1) % k, ((i + 1) % m) * k + (j + 1) % k, ((i + 1) % m) * k + j) for i in range(m) for j in range(k)]
     make_mesh("buckle", f(np.vstack(V)), F, br)
     q = np.linspace(0, 1, 30)
-    tube("prong", f(np.c_[u - 2 + 34.5 * q, 0 * q, 3.4 + 1.6 * np.sin(q * math.pi) - 0.4 * q]), 1.9, br, nt=18)
+    tube("prong", f(np.c_[u - 2 + 34.0 * q, 0 * q, 3.4 + 1.5 * np.sin(q * math.pi) - 0.3 * q]), 1.65, br, nt=18)
     s = np.linspace(-hw + 5, hw - 5, 8)
     # leather turned over the bar
     ow = w - .2
@@ -490,13 +512,13 @@ def slack(x, s, amp, seed):
     return amp * z / 5
 
 
-def bag(finish, W, prof_pts, prof_r, t, grain, sl_amp, zgap, pitch, dia, base_h=None, straps=None, seed=1, zip_tooth=1.25, stamp=None):
+def bag(finish, W, prof_pts, prof_r, t, grain, sl_amp, zgap, pitch, dia, base_h=None, straps=None, seed=1, zip_tooth=1.25, stamp=None, hide="pebble"):
     e, th, br = common()
     top = prof_pts[0][1]
     path = Path(fillet_open(prof_pts, prof_r, 1.5), 5)
     L = path.length
-    lea = leather("bag_" + finish, FINISH[finish], grain=grain, rough=.42, stamp=stamp)
-    lea2 = leather("bag2_" + finish, FINISH[finish], grain=grain, rough=.42)
+    lea = leather("bag_" + finish, FINISH[finish], grain=grain, hide=hide, stamp=stamp)
+    lea2 = leather("bag2_" + finish, FINISH[finish], grain=grain, hide=hide)
     tape = plain("tape", "#2b211b", rough=.9, spec=.1, weave=1.3)
     yc = top * .45
 
@@ -567,7 +589,7 @@ def wash_bag(finish="espresso"):
     W, H, D = 246.0, 138.0, 112.0
     pts = [(-7.5, H), (-D / 2 + 9, H - 20), (-D / 2, 0), (D / 2, 0), (D / 2 - 9, H - 20), (7.5, H)]
     path = Path(fillet_open(pts, [30, 15, 15, 30], 1.5), 5)
-    b = bag(finish, W, pts, [30, 15, 15, 30], 1.9, 1.5, 2.2, 15, 4.4, .85, stamp=(W / 2 - 40, path.length - 126, 22, 0))
+    b = bag(finish, W, pts, [30, 15, 15, 30], 1.9, 0.9, 2.2, 15, 4.4, .85, stamp=(W / 2 - 40, path.length - 126, 22, 0))
     e, th, br = b["e"], b["th"], b["br"]
     # carry strap on the end, from gusset top to mid-gusset
     w, t = 20.0, 2.6
@@ -597,7 +619,7 @@ def weekender(finish="cognac"):
     W, H, D = 500.0, 268.0, 228.0
     pts = [(-13, H), (-D / 2 + 26, H - 34), (-D / 2, 0), (D / 2, 0), (D / 2 - 26, H - 34), (13, H)]
     path = Path(fillet_open(pts, [74, 26, 26, 74], 1.5), 5)
-    b = bag(finish, W, pts, [74, 26, 26, 74], 2.6, 2.3, 7.0, 26, 6.6, 1.35, zip_tooth=1.9, seed=3)
+    b = bag(finish, W, pts, [74, 26, 26, 74], 2.6, 1.25, 7.0, 26, 6.6, 1.35, zip_tooth=1.9, seed=3)
     e, th, br, L = b["e"], b["th"], b["br"], b["L"]
     hf, hb = b["path"].s_at_y(86, True), b["path"].s_at_y(86, False)
     overlay(b, "base", -W / 2 + 7, W / 2 - 7, hb, hf, 4, .1, 2.4, 6.6, 1.35, d=5.5, seed=20, step=1.6)

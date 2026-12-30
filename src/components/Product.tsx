@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { altText, getProduct, NOTICE, type Finish, type Product as ProductType, type ShotId } from '../data/catalogue'
 import { still, stillSet } from '../data/media'
 import { formatPence } from '../lib/price'
 import { bagActions, useFinish } from '../lib/store'
-import { Arrow } from './Icons'
+import { Arrow, Loupe } from './Icons'
+import { Photo } from './Photo'
 import { SizeDrawing } from './SizeDrawing'
 import { Swatches } from './Swatches'
 
@@ -129,34 +130,96 @@ function SizePicker({ sizes, value, error, boxRef, onChange }: SizePickerProps) 
         ))}
       </div>
       <p id={hint} className={error ? 'sizes-error' : 'muted'} role={error ? 'alert' : undefined}>
-        {error ? 'Choose a waist size before adding this to your bag.' : sizes.hint}
+        {error ? `Choose a ${sizes.label.toLowerCase()} before adding this to your bag.` : sizes.hint}
       </p>
     </fieldset>
   )
 }
 
+const ZOOM = 2.2
+
 /** A native scroll-snap strip, so swiping feels like the phone's own; the buttons and thumbnails drive the same strip. */
 function Gallery({ product, finish }: { product: ProductType; finish: Finish }) {
   const strip = useRef<HTMLUListElement>(null)
   const [at, setAt] = useState(0)
+  const [near, setNear] = useState(false)
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const eye = useRef({ x: 50, y: 50 })
+
   const go = (i: number) => {
     const s = strip.current!
+    setNear(false)
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     s.scrollTo({ left: s.clientWidth * i, behavior: calm ? 'instant' : 'smooth' })
   }
+  /** Moves the point being looked at, in percent of the picture. */
+  const look = useCallback((x: number, y: number) => {
+    eye.current = { x: Math.min(100, Math.max(0, x)), y: Math.min(100, Math.max(0, y)) }
+    strip.current?.style.setProperty('--look', `${eye.current.x.toFixed(2)}% ${eye.current.y.toFixed(2)}%`)
+  }, [])
+  const place = (e: PointerEvent<HTMLElement>) => {
+    const r = strip.current!.getBoundingClientRect()
+    return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100, w: r.width, h: r.height }
+  }
+
+  useEffect(() => {
+    if (!near) return
+    const leave = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNear(false)
+      const step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]
+      if (!step || !strip.current?.closest('.gallery')?.contains(document.activeElement)) return
+      e.preventDefault()
+      look(eye.current.x + step[0]!, eye.current.y + step[1]!)
+    }
+    addEventListener('keydown', leave)
+    return () => removeEventListener('keydown', leave)
+  }, [near, look])
+
   return (
     <section className="gallery" aria-label={`${product.name} pictures`}>
-      <ul className="gallery-strip" ref={strip} tabIndex={0} aria-label="Pictures, scroll sideways" onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+      <ul
+        className="gallery-strip"
+        ref={strip}
+        tabIndex={0}
+        aria-label="Pictures, scroll sideways"
+        data-near={near || undefined}
+        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY, moved: false }
+          if (near && e.pointerType !== 'mouse') e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) d.moved = true
+          if (!near) return
+          const p = place(e)
+          if (e.pointerType === 'mouse') look(p.x, p.y)
+          else if (d) {
+            // A finger drags the picture itself, so it moves the other way.
+            look(eye.current.x - ((e.clientX - d.x) / p.w / (ZOOM - 1)) * 100, eye.current.y - ((e.clientY - d.y) / p.h / (ZOOM - 1)) * 100)
+            drag.current = { x: e.clientX, y: e.clientY, moved: d.moved }
+          }
+        }}
+        onPointerUp={() => {
+          if (drag.current?.moved) setTimeout(() => (drag.current = null))
+          else drag.current = null
+        }}
+        onPointerCancel={() => (drag.current = null)}
+        onClick={(e) => {
+          if (drag.current?.moved) return
+          const p = place(e as unknown as PointerEvent<HTMLElement>)
+          look(p.x, p.y)
+          setNear(!near)
+        }}
+      >
         {SHOTS.map((shot, i) => (
-          <li key={shot} data-shot={shot}>
-            <img
+          <li key={shot} data-shot={shot} aria-hidden={at !== i || undefined}>
+            <Photo
               src={still(product.id, finish.id, shot, 1100)}
               srcSet={stillSet(product.id, finish.id, shot)}
-              sizes="(min-width: 1000px) 58vw, 100vw"
-              width="1100"
-              height="1100"
-              fetchPriority={i === 0 ? 'high' : 'auto'}
-              decoding={i === 0 ? 'sync' : 'async'}
+              sizes={near ? '(min-width: 1000px) 120vw, 220vw' : '(min-width: 1000px) 58vw, 100vw'}
+              first={i === 0}
+              {...(i === 0 ? { low: still(product.id, finish.id, shot, 560) } : {})}
               alt={altText(product, finish, shot)}
             />
           </li>
@@ -172,6 +235,18 @@ function Gallery({ product, finish }: { product: ProductType; finish: Finish }) 
           ))}
         </div>
         <div className="steps">
+          <button
+            type="button"
+            className="step"
+            aria-pressed={near}
+            aria-label="Look closer"
+            onClick={() => {
+              look(50, 50)
+              setNear(!near)
+            }}
+          >
+            <Loupe out={near} />
+          </button>
           <button type="button" className="step" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous picture">
             <Arrow back />
           </button>
@@ -204,7 +279,7 @@ function Pair({ product }: { product: ProductType }) {
     <li>
       <a className="tile-link" href={`#${product.id}`}>
         <span className="tile-picture">
-          <img src={still(product.id, finish.id, 'main', 560)} width="560" height="560" loading="lazy" decoding="async" alt={altText(product, finish, 'main')} />
+          <Photo src={still(product.id, finish.id, 'main', 560)} srcSet={stillSet(product.id, finish.id, 'main')} sizes="(min-width: 1000px) 30vw, 60vw" alt={altText(product, finish, 'main')} />
         </span>
         <span className="tile-title">
           <span className="tile-name">{product.name}</span>

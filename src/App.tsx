@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { About } from './components/About'
 import { BagDrawer } from './components/BagDrawer'
 import { Checkout } from './components/Checkout'
 import { Collection } from './components/Collection'
+import { Contact } from './components/Contact'
 import { Footer } from './components/Footer'
+import { Grain } from './components/Grain'
+import { grainReady } from './data/media'
 import { Header } from './components/Header'
 import { Product } from './components/Product'
 import { Stage } from './components/Stage'
 import { Travel } from './components/Travel'
 import { getProduct } from './data/catalogue'
-import { parseRoute, useHash } from './lib/route'
+import { filterActions } from './lib/store'
+import { parseRoute, shownHash, useHash, type Route } from './lib/route'
 
 const SITE = 'ZS Leather Accessories'
 const SCROLL_KEY = 'zs.demo.scroll'
+
+function pageTitle(route: Route): string {
+  if (route.page === 'home') return SITE
+  const name = route.page === 'product' ? getProduct(route.id).name : { checkout: 'Demo checkout', about: 'About us', contact: 'Contact us' }[route.page]
+  return `${name} · ${SITE}`
+}
 
 export function App() {
   const hash = useHash()
@@ -23,7 +34,7 @@ export function App() {
   useHomeScroll(hash)
 
   useEffect(() => {
-    document.title = route.page === 'product' ? `${getProduct(route.id).name} · ${SITE}` : route.page === 'checkout' ? `Demo checkout · ${SITE}` : SITE
+    document.title = pageTitle(route)
   })
 
   return (
@@ -31,11 +42,12 @@ export function App() {
       <a className="skip" href="#collection">
         Skip to the collection
       </a>
-      <Header onBag={openBag} home={home} />
+      <Header onBag={openBag} page={route.page} />
       {/* The homepage stays in place while a product is open, so coming back finds the same filter and position. */}
       <main hidden={!home} id="top">
         <Stage onAdded={openBag} active={home} />
         <Collection />
+        {grainReady && <Grain active={home} />}
         <Travel />
       </main>
       {route.page === 'product' && (
@@ -46,6 +58,16 @@ export function App() {
       {route.page === 'checkout' && (
         <main>
           <Checkout onBag={openBag} />
+        </main>
+      )}
+      {route.page === 'about' && (
+        <main id="about">
+          <About />
+        </main>
+      )}
+      {route.page === 'contact' && (
+        <main id="contact">
+          <Contact />
         </main>
       )}
       <Footer onBag={openBag} />
@@ -68,7 +90,7 @@ function useHomeScroll(hash: string) {
     }
     addEventListener('click', note, true)
     const save = () => {
-      if (parseRoute(location.hash).page !== 'home') return
+      if (parseRoute(location.hash).page !== 'home' || parseRoute(shownHash()).page !== 'home') return
       saved.current = scrollY
     }
     const store = () => {
@@ -103,6 +125,7 @@ function useHomeScroll(hash: string) {
     }
     const collection = document.getElementById('collection')!
     const toCollection = (): void => void collection.scrollIntoView({ behavior: 'instant' })
+    if (to.page === 'home' && to.group) filterActions.set(to.group)
     if (from === null) {
       // First load, or a reload.
       if (to.page !== 'home') return jump(0)
@@ -123,10 +146,12 @@ function useHomeScroll(hash: string) {
     }
     if (was.page === 'home') {
       // The browser follows links within the homepage by itself; Back and Forward need a hand.
-      if (link) return
+      if (link && !(to.at === 'collection' && to.group)) return
       return to.at === 'collection' ? toCollection() : jump(0)
     }
     if (link === '#top') return jump(0)
+    // From a product, the link to the collection leads back to where you were. From these two it means the collection itself.
+    if ((link === '#collection' && (was.page === 'about' || was.page === 'contact')) || (link && to.group)) return toCollection()
     const back = saved.current ?? 0
     if (to.at === 'collection' && back < collection.offsetTop - innerHeight / 2) toCollection()
     else jump(back)

@@ -11,7 +11,7 @@ const cuts: Cut[] = ['wide', 'tall']
 describe('every picture the site can ask for exists', () => {
   it('product photographs and leather swatches', () => {
     const shots: ShotId[] = ['main', 'alt', 'detail']
-    const want = products.flatMap((p) => p.finishes.flatMap((f) => [...f.leathers.map(chip), ...shots.flatMap((s) => [still(p.id, f.id, s, 560), still(p.id, f.id, s, 1100)])]))
+    const want = products.flatMap((p) => p.finishes.flatMap((f) => [...f.leathers.map(chip), ...shots.flatMap((s) => [still(p.id, f.id, s, 560), still(p.id, f.id, s, 1100)]), still(p.id, f.id, 'detail', 1600)]))
     expect(missing(want)).toEqual([])
   })
   it('film frames, resting stills and the closing scene', () => {

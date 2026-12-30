@@ -1,0 +1,38 @@
+# Render Blueprint: one static site, built from this repository. No server, no database, no secrets.
+# RENDER.md explains the same settings step by step, including how to do it from a phone.
+services:
+  - type: web
+    name: zs-leather-accessories
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: ./dist
+    # A push to the connected branch rebuilds the site. Change to `off` to deploy by hand only.
+    autoDeployTrigger: commit
+    # The page uses hash addresses (#collection, #about), so nothing has to be rewritten to work.
+    # This rule only sends a mistyped path back to the site instead of an error page.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      # Preview: keep it out of search engines. Remove this rule, and the robots line in index.html, at launch.
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      # The site may load only its own files, may not submit a form anywhere and may not send a request to anyone.
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
+      # Picture names stay the same when a picture is replaced, so they are kept for a day and refreshed in the background.
+      - path: /media/*
+        name: Cache-Control
+        value: public, max-age=86400, stale-while-revalidate=604800

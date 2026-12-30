@@ -50,18 +50,24 @@ export function frameTransform(p: number, box: { fit: number; lift: number }): s
   return `translate3d(0,${(-box.lift * c).toFixed(1)}px,0) scale(${(box.fit + (1 - box.fit) * c).toFixed(4)})`
 }
 
+/** Frames kept decoded on either side of the playhead. Phones drop decoded pictures, and decoding one mid-scroll drops a frame. */
+const AHEAD = 7
+
 /**
  * Loads a sequence coarse-to-fine, so scrubbing works after the first few
- * frames arrive and sharpens as the rest follow, and always paints the nearest
- * frame it already has.
+ * frames arrive and sharpens as the rest follow. Frames near the playhead are
+ * held ready to draw, so painting one costs a copy and never a decode.
  */
 export class Reel {
   private readonly images = new Map<number, HTMLImageElement>()
+  private readonly ready = new Map<number, ImageBitmap>()
+  private readonly decoding = new Set<number>()
   private readonly ctx: CanvasRenderingContext2D | null
   private readonly queue: number[]
   private readonly last: number
   private shown = -1
   private wanted = 0
+  private heading = 1
   private alive = true
   private readonly cut: Cut
   private readonly finish: string
@@ -105,6 +111,7 @@ export class Reel {
       if (!this.alive) return
       this.images.set(i, img)
       if (this.shown < 0 || Math.abs(i - this.wanted) < Math.abs(this.shown - this.wanted)) this.draw(this.wanted)
+      else this.prepare()
     }
   }
 
@@ -116,7 +123,37 @@ export class Reel {
     return -1
   }
 
+  /** Decodes the frames about to be needed, those ahead of the scroll first, and lets go of the ones left behind. */
+  private prepare(): void {
+    if (typeof createImageBitmap !== 'function') return
+    for (const [i, bitmap] of this.ready) {
+      if (Math.abs(i - this.wanted) > AHEAD + 2) {
+        bitmap.close()
+        this.ready.delete(i)
+      }
+    }
+    for (let d = 0; d <= AHEAD; d++) {
+      for (const i of d ? [this.wanted + d * this.heading, this.wanted - d * this.heading] : [this.wanted]) {
+        const img = this.images.get(i)
+        if (!img || this.ready.has(i) || this.decoding.has(i)) continue
+        if (this.decoding.size >= 4) return
+        this.decoding.add(i)
+        createImageBitmap(img)
+          .then((bitmap) => {
+            if (this.alive && Math.abs(i - this.wanted) <= AHEAD + 2) this.ready.set(i, bitmap)
+            else bitmap.close()
+          })
+          .catch(() => {}) // the plain picture is drawn instead
+          .finally(() => {
+            this.decoding.delete(i)
+            if (this.alive) this.prepare()
+          })
+      }
+    }
+  }
+
   draw(target: number): void {
+    if (target !== this.wanted) this.heading = target > this.wanted ? 1 : -1
     this.wanted = target
     const i = this.nearest(target)
     if (i < 0 || i === this.shown || !this.ctx) return
@@ -124,7 +161,8 @@ export class Reel {
     this.shown = i
     const { width, height } = film[this.cut]
     this.ctx.clearRect(0, 0, width, height)
-    this.ctx.drawImage(this.images.get(i)!, 0, 0, width, height)
+    this.ctx.drawImage(this.ready.get(i) ?? this.images.get(i)!, 0, 0, width, height)
+    this.prepare()
     if (first) this.onFirstPaint()
   }
 
@@ -133,5 +171,7 @@ export class Reel {
   stop(): void {
     this.alive = false
     this.images.clear()
+    for (const bitmap of this.ready.values()) bitmap.close()
+    this.ready.clear()
   }
 }

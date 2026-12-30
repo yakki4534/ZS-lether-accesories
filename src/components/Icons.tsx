@@ -31,3 +31,9 @@ export const Plus = () => (
     <path {...line} d="M1 6h10M6 1v10" />
   </svg>
 )
+/** Look closer, or step back. */
+export const Loupe = ({ out = false }: { out?: boolean }) => (
+  <svg className="icon" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+    <path {...line} d={`M13 7.500a5.500 5.500 0 1 1 -11 0a5.500 5.500 0 0 1 11 0M11.600 11.600L16.500 16.500M5 7.500h5${out ? '' : 'M7.500 5v5'}`} />
+  </svg>
+)

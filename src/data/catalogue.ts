@@ -4,8 +4,20 @@
  * every price, line total and subtotal on the site is calculated from them.
  */
 
-export type LeatherId = 'cognac' | 'espresso' | 'black' | 'tan' | 'oxblood' | 'forest'
-export type CategoryId = 'wallets' | 'everyday' | 'travel'
+/** Every leather the shop uses. The id is also the name of its swatch picture. */
+export const leathers = {
+  cognac: 'Cognac',
+  espresso: 'Espresso',
+  black: 'Black',
+  tan: 'Tan',
+  chestnut: 'Chestnut',
+  oxblood: 'Oxblood',
+  forest: 'Forest',
+  navy: 'Navy',
+  stone: 'Stone',
+} as const
+export type LeatherId = keyof typeof leathers
+export type CategoryId = 'wallets' | 'belts' | 'bags' | 'travel'
 export type ShotId = 'main' | 'alt' | 'detail'
 
 export interface Finish {
@@ -27,7 +39,7 @@ export interface Product {
   details: readonly string[]
   dimensions: readonly { label: string; value: string }[]
   /** Outline used for the "beside a bank card" drawing, in millimetres. */
-  outline: { shape: 'case' | 'bag' | 'strap' | 'loop'; width: number; height: number; radius: number }
+  outline: { shape: 'case' | 'bag' | 'frame' | 'brief' | 'strap' | 'watch' | 'loop'; width: number; height: number; radius: number }
   finishes: readonly [Finish, ...Finish[]]
   /** When present, a size must be chosen before the piece can be added. */
   sizes?: { label: string; unit: string; options: readonly string[]; hint: string }
@@ -36,21 +48,53 @@ export interface Product {
   pairsWith: readonly string[]
 }
 
-const one = (id: LeatherId, name: string): Finish => ({ id, name, leathers: [id] })
-const COGNAC = one('cognac', 'Cognac')
-const ESPRESSO = one('espresso', 'Espresso')
-const BLACK = one('black', 'Black')
-const TAN = one('tan', 'Tan')
-const OXBLOOD = one('oxblood', 'Oxblood')
-const FOREST = one('forest', 'Forest')
+const one = (id: LeatherId): Finish => ({ id, name: leathers[id], leathers: [id] })
+const COGNAC = one('cognac')
+const ESPRESSO = one('espresso')
+const BLACK = one('black')
+const TAN = one('tan')
+const OXBLOOD = one('oxblood')
+const FOREST = one('forest')
+const CHESTNUT = one('chestnut')
+const NAVY = one('navy')
+const STONE = one('stone')
 
-export const categories: readonly { id: CategoryId; name: string }[] = [
-  { id: 'wallets', name: 'Wallets' },
-  { id: 'everyday', name: 'Everyday' },
-  { id: 'travel', name: 'Travel' },
+const WAIST = { label: 'Waist size', unit: 'in', options: ['30', '32', '34', '36', '38', '40'], hint: 'Choose the size you wear in trousers.' }
+const LUGS = { label: 'Lug width', unit: 'mm', options: ['18', '20', '22'], hint: 'Measure the gap between the two arms of the watch case that hold the strap.' }
+
+/** The groups on the collection page, in order. The first piece listed in each group is shown largest. */
+export const categories: readonly { id: CategoryId; name: string; line: string }[] = [
+  { id: 'wallets', name: 'Wallets', line: 'For cards, notes and the coins you still carry.' },
+  { id: 'belts', name: 'Belts and straps', line: 'For the waist and the wrist, sized to fit.' },
+  { id: 'bags', name: 'Bags', line: 'For the desk, the train and two nights away.' },
+  { id: 'travel', name: 'Travel and small pieces', line: 'For keys, cables, passports and the bathroom shelf.' },
 ]
 
-export const products: readonly Product[] = [
+const everything: readonly Product[] = [
+  // Wallets
+  {
+    id: 'long-wallet',
+    name: 'Long Wallet',
+    category: 'wallets',
+    pricePence: 9500,
+    line: 'Notes stay flat. Cards stay in order.',
+    description:
+      'Tall enough that a note never has to fold. A tab comes round from the back and closes on a single stud, and the wrist strap clips off when you would rather keep it in a coat.',
+    details: ['Stepped card slots down one side', 'Full-height note pocket', 'Tab closure with a brass-toned stud', 'Wrist strap on a clip, so it comes off'],
+    dimensions: [
+      { label: 'Width, closed', value: '95 mm' },
+      { label: 'Height', value: '190 mm' },
+      { label: 'Depth, empty', value: '20 mm' },
+    ],
+    outline: { shape: 'case', width: 95, height: 190, radius: 10 },
+    finishes: [CHESTNUT, BLACK, OXBLOOD],
+    shots: {
+      main: { label: 'Closed', alt: '{finish} Long Wallet standing upright, its tab closed on a brass-toned stud and its wrist strap beside it' },
+      alt: { label: 'Open', alt: '{finish} Long Wallet opened flat to show stepped card slots and a tall note pocket' },
+      detail: { label: 'Stud', alt: 'Close view of the {finish} Long Wallet’s tab, stud and stitching' },
+    },
+    pairsWith: ['stud-card-case', 'passport-cover', 'dress-belt'],
+  },
   {
     id: 'fold-cardholder',
     name: 'Fold Cardholder',
@@ -98,55 +142,102 @@ export const products: readonly Product[] = [
     pairsWith: ['fold-cardholder', 'reversible-belt', 'loop-keyring'],
   },
   {
-    id: 'zip-pouch',
-    name: 'Zip Pouch',
-    category: 'everyday',
-    pricePence: 6500,
-    line: 'A flat home for cables, pens and receipts.',
+    id: 'coin-bifold',
+    name: 'Coin Bifold',
+    category: 'wallets',
+    pricePence: 8500,
+    line: 'A bifold with a proper place for change.',
     description:
-      'A slim pouch for the small things that sink to the bottom of a bag. The zip runs the full width, and its leather pull is easy to find by touch.',
-    details: ['Full-width brass-toned zip', 'Stitched leather zip pull', 'One open compartment', 'Lies flat beside a tablet or notebook'],
+      'Coins ruin a slim wallet, so this one gives them a room of their own. The pocket opens wide enough to see what you have, then closes on a stud and lies flat again.',
+    details: ['Coin pocket with a curved flap and stud', 'Card slots facing it', 'Full-length note pocket', 'Stitched all the way round'],
     dimensions: [
-      { label: 'Width', value: '188 mm' },
-      { label: 'Height', value: '128 mm' },
-      { label: 'Depth', value: '14 mm' },
+      { label: 'Width, closed', value: '112 mm' },
+      { label: 'Height', value: '92 mm' },
+      { label: 'Depth, empty', value: '18 mm' },
     ],
-    outline: { shape: 'case', width: 188, height: 128, radius: 13 },
-    finishes: [OXBLOOD, COGNAC, BLACK],
+    outline: { shape: 'case', width: 112, height: 92, radius: 8 },
+    finishes: [ESPRESSO, TAN, FOREST],
     shots: {
-      main: { label: 'Front', alt: '{finish} Zip Pouch upright, with a brass-toned zip running the full width near the top' },
-      alt: { label: 'Laid flat', alt: '{finish} Zip Pouch lying flat at an angle, zip closed' },
-      detail: { label: 'Zip', alt: 'Close view of the {finish} Zip Pouch’s zip teeth, slider and stitched leather pull' },
+      main: { label: 'Open', alt: '{finish} Coin Bifold standing open, its coin pocket and card slots facing us' },
+      alt: { label: 'Closed', alt: '{finish} Coin Bifold closed, seen from the front' },
+      detail: { label: 'Coin pocket', alt: 'Close view of the {finish} Coin Bifold’s coin pocket, curved flap and stud' },
     },
-    pairsWith: ['travel-wash-bag', 'loop-keyring', 'classic-bifold'],
+    pairsWith: ['classic-bifold', 'casual-belt', 'loop-keyring'],
   },
   {
-    id: 'loop-keyring',
-    name: 'Loop Keyring',
-    category: 'everyday',
-    pricePence: 2500,
-    line: 'One strap, looped and riveted.',
+    id: 'stud-card-case',
+    name: 'Stud Card Case',
+    category: 'wallets',
+    pricePence: 5900,
+    line: 'Two studs and a sloping flap.',
     description:
-      'A short strap folded into a loop wide enough for a finger or a belt. Easy to spot on a table, and easy to find in a pocket.',
-    details: ['Brass-toned split ring', 'Single rivet and eyelet', 'Loop fits over a finger or a belt', 'Stitched along both edges'],
+      'A small case that closes properly. The flap comes across the front and holds with two studs, one above the other, so cards stay put in a pocket, a glovebox or the bottom of a bag.',
+    details: ['Folds round a small stack of cards', 'Two brass-toned studs', 'Flap cut on a slope, so it is easy to lift', 'Pressed ZS mark'],
     dimensions: [
-      { label: 'Length, with ring', value: '124 mm' },
-      { label: 'Loop', value: '48 mm' },
-      { label: 'Strap', value: '17 mm' },
+      { label: 'Width, closed', value: '100 mm' },
+      { label: 'Height', value: '78 mm' },
+      { label: 'Depth, empty', value: '16 mm' },
     ],
-    outline: { shape: 'loop', width: 124, height: 48, radius: 24 },
-    finishes: [TAN, ESPRESSO, BLACK],
+    outline: { shape: 'case', width: 100, height: 78, radius: 5 },
+    finishes: [CHESTNUT, FOREST, BLACK],
     shots: {
-      main: { label: 'Loop', alt: '{finish} Loop Keyring lying on its side, showing the open leather loop and brass-toned ring' },
-      alt: { label: 'With keys', alt: '{finish} Loop Keyring with two keys on the ring' },
-      detail: { label: 'Rivet', alt: 'Close view of the {finish} Loop Keyring’s eyelet, rivet and layered strap edge' },
+      main: { label: 'Closed', alt: '{finish} Stud Card Case standing closed, its sloping flap held by two brass-toned studs' },
+      alt: { label: 'Open', alt: '{finish} Stud Card Case open, showing the cards inside' },
+      detail: { label: 'Studs', alt: 'Close view of the {finish} Stud Card Case’s two studs and the cut edge of its flap' },
     },
-    pairsWith: ['fold-cardholder', 'zip-pouch', 'reversible-belt'],
+    pairsWith: ['long-wallet', 'fold-cardholder', 'loop-keyring'],
   },
+  {
+    id: 'zip-organiser',
+    name: 'Zip Organiser',
+    category: 'wallets',
+    pricePence: 10900,
+    line: 'Everything for the day, zipped on three sides.',
+    description:
+      'Bigger than a wallet, smaller than a pouch. Open the zip and it lies flat like a book, with cards on one side, papers on the other and nothing able to fall out in between.',
+    details: ['Zip on three sides', 'Card slots and a full-width pocket inside', 'Stitched leather zip pull', 'Tumbled grain that hides small marks'],
+    dimensions: [
+      { label: 'Width', value: '205 mm' },
+      { label: 'Height', value: '115 mm' },
+      { label: 'Depth', value: '26 mm' },
+    ],
+    outline: { shape: 'case', width: 205, height: 115, radius: 16 },
+    finishes: [BLACK, OXBLOOD, STONE],
+    shots: {
+      main: { label: 'Closed', alt: '{finish} Zip Organiser standing on its long edge, brass-toned zip closed around three sides' },
+      alt: { label: 'Open', alt: '{finish} Zip Organiser opened like a book to show its card slots and pockets' },
+      detail: { label: 'Zip', alt: 'Close view of the {finish} Zip Organiser’s zip turning the corner' },
+    },
+    pairsWith: ['long-wallet', 'passport-cover', 'hand-carry'],
+  },
+  {
+    id: 'money-clip',
+    name: 'Money Clip',
+    category: 'wallets',
+    pricePence: 5500,
+    line: 'Two cards, a few notes, nothing else.',
+    description:
+      'For the evenings when a wallet is too much. Cards slide into the outside, notes fold once under a sprung clip, and the whole thing sits flat in a front pocket.',
+    details: ['Two outer card slots', 'Sprung brass-toned clip inside', 'Slim enough for a front pocket', 'Pressed ZS mark'],
+    dimensions: [
+      { label: 'Width, closed', value: '105 mm' },
+      { label: 'Height', value: '75 mm' },
+      { label: 'Depth, empty', value: '12 mm' },
+    ],
+    outline: { shape: 'case', width: 105, height: 75, radius: 6 },
+    finishes: [COGNAC, BLACK, NAVY],
+    shots: {
+      main: { label: 'Front', alt: '{finish} Money Clip from the front, one card showing in its outer slot' },
+      alt: { label: 'Open', alt: '{finish} Money Clip open, its brass-toned clip holding a fold of blank paper' },
+      detail: { label: 'Clip', alt: 'Close view of the clip inside the {finish} Money Clip' },
+    },
+    pairsWith: ['fold-cardholder', 'classic-watch-strap', 'dress-belt'],
+  },
+  // Belts and straps
   {
     id: 'reversible-belt',
     name: 'Reversible Belt',
-    category: 'everyday',
+    category: 'belts',
     pricePence: 8900,
     line: 'Two colours. Turn it over to change.',
     description:
@@ -155,20 +246,256 @@ export const products: readonly Product[] = [
     dimensions: [
       { label: 'Strap width', value: '34 mm' },
       { label: 'Thickness', value: '4 mm' },
-      { label: 'Waist sizes', value: '30 to 38 in' },
+      { label: 'Waist sizes', value: '30 to 40 in' },
     ],
     outline: { shape: 'strap', width: 220, height: 34, radius: 4 },
     finishes: [
       { id: 'black-cognac', name: 'Black and Cognac', leathers: ['black', 'cognac'] },
       { id: 'black-espresso', name: 'Black and Espresso', leathers: ['black', 'espresso'] },
     ],
-    sizes: { label: 'Waist size', unit: 'in', options: ['30', '32', '34', '36', '38'], hint: 'Choose the size you wear in trousers.' },
+    sizes: WAIST,
     shots: {
       main: { label: 'Coiled', alt: '{finish} Reversible Belt coiled on its edge, black face outward, with a brass-toned buckle at the front' },
       alt: { label: 'Reversed', alt: '{finish} Reversible Belt with a half turn in the strap, showing both of its colours' },
       detail: { label: 'Buckle', alt: 'Close view of the {finish} Reversible Belt’s buckle, keeper and stitching' },
     },
     pairsWith: ['classic-bifold', 'loop-keyring', 'weekender'],
+  },
+  {
+    id: 'dress-belt',
+    name: 'Dress Belt',
+    category: 'belts',
+    pricePence: 7500,
+    line: 'Narrow, smooth and quiet.',
+    description:
+      'Made to sit under a jacket and not draw attention. The stitching matches the leather, the edge rolls away to almost nothing and the buckle is as slim as it can sensibly be.',
+    details: ['Tone-on-tone stitching', 'Slim silver-toned buckle', 'One narrow keeper', 'Five holes, sized from the middle one'],
+    dimensions: [
+      { label: 'Strap width', value: '30 mm' },
+      { label: 'Thickness', value: '3 mm' },
+      { label: 'Waist sizes', value: '30 to 40 in' },
+    ],
+    outline: { shape: 'strap', width: 220, height: 30, radius: 4 },
+    finishes: [BLACK, ESPRESSO, OXBLOOD],
+    sizes: WAIST,
+    shots: {
+      main: { label: 'Coiled', alt: '{finish} Dress Belt coiled on its edge, slim silver-toned buckle at the front' },
+      alt: { label: 'Fastened', alt: '{finish} Dress Belt fastened into a loop' },
+      detail: { label: 'Buckle', alt: 'Close view of the {finish} Dress Belt’s slim buckle and keeper' },
+    },
+    pairsWith: ['classic-watch-strap', 'money-clip', 'laptop-briefcase'],
+  },
+  {
+    id: 'casual-belt',
+    name: 'Casual Belt',
+    category: 'belts',
+    pricePence: 7900,
+    line: 'Wide, thick and made for denim.',
+    description:
+      'A heavier strap with bold stitching and a roller buckle that lets the leather run through without catching. Stiff for the first week, then it settles to your shape.',
+    details: ['Brass-toned roller buckle', 'Two studs at the buckle end', 'Bold pale stitching', 'Five holes, sized from the middle one'],
+    dimensions: [
+      { label: 'Strap width', value: '38 mm' },
+      { label: 'Thickness', value: '4 mm' },
+      { label: 'Waist sizes', value: '30 to 40 in' },
+    ],
+    outline: { shape: 'strap', width: 220, height: 38, radius: 5 },
+    finishes: [TAN, CHESTNUT, BLACK],
+    sizes: WAIST,
+    shots: {
+      main: { label: 'Fastened', alt: '{finish} Casual Belt fastened into a loose loop, brass-toned roller buckle at the front' },
+      alt: { label: 'Laid out', alt: '{finish} Casual Belt laid in a loose curve, buckle and tip both showing' },
+      detail: { label: 'Buckle', alt: 'Close view of the {finish} Casual Belt’s roller buckle and studs' },
+    },
+    pairsWith: ['coin-bifold', 'contrast-strap', 'loop-keyring'],
+  },
+  {
+    id: 'classic-watch-strap',
+    name: 'Classic Watch Strap',
+    category: 'belts',
+    pricePence: 4500,
+    line: 'Padded at the watch, fine at the buckle.',
+    description:
+      'A smooth strap for the watch you wear with a collar. It is fullest where it meets the case and thins as it goes, with stitching in the same colour as the leather.',
+    details: ['Padded near the case, tapering to the tip', 'Tone-on-tone stitching', 'Silver-toned pin buckle', 'One fixed keeper and one that slides'],
+    dimensions: [
+      { label: 'At the case', value: '18, 20 or 22 mm' },
+      { label: 'Buckle side', value: '75 mm long' },
+      { label: 'Hole side', value: '120 mm long' },
+    ],
+    outline: { shape: 'watch', width: 205, height: 20, radius: 8 },
+    finishes: [BLACK, ESPRESSO, COGNAC],
+    sizes: LUGS,
+    shots: {
+      main: { label: 'Pair', alt: '{finish} Classic Watch Strap, both halves together, with a silver-toned buckle' },
+      alt: { label: 'Laid flat', alt: '{finish} Classic Watch Strap laid flat from above, showing its taper and holes' },
+      detail: { label: 'Buckle', alt: 'Close view of the {finish} Classic Watch Strap’s buckle, keepers and padding' },
+    },
+    pairsWith: ['dress-belt', 'money-clip', 'contrast-strap'],
+  },
+  {
+    id: 'contrast-strap',
+    name: 'Contrast Strap',
+    category: 'belts',
+    pricePence: 4900,
+    line: 'Crocodile-pressed, with stitching you can see.',
+    description:
+      'Flat, sturdy and a little louder. Pale thread runs against a crocodile-pressed face, with a stitched box at the case end and a warm painted edge all the way round.',
+    details: ['Crocodile-pressed face', 'Pale contrast stitching', 'Brass-toned pin buckle', 'Two sturdy keepers'],
+    dimensions: [
+      { label: 'At the case', value: '18, 20 or 22 mm' },
+      { label: 'Buckle side', value: '75 mm long' },
+      { label: 'Hole side', value: '120 mm long' },
+    ],
+    outline: { shape: 'watch', width: 205, height: 20, radius: 8 },
+    finishes: [NAVY, TAN, FOREST],
+    sizes: LUGS,
+    shots: {
+      main: { label: 'Fastened', alt: '{finish} Contrast Strap fastened into a loop, standing on its edge' },
+      alt: { label: 'Laid flat', alt: '{finish} Contrast Strap laid flat, both halves showing' },
+      detail: { label: 'Stitching', alt: 'Close view of the {finish} Contrast Strap’s pressed surface, pale stitching and buckle' },
+    },
+    pairsWith: ['casual-belt', 'classic-watch-strap', 'stud-card-case'],
+  },
+  // Bags
+  {
+    id: 'embossed-duffle',
+    name: 'Embossed Duffle',
+    category: 'bags',
+    pricePence: 32500,
+    line: 'The one people will ask about.',
+    description:
+      'A framed top, two rolled handles and a crocodile-pressed body that folds in on itself at the ends. It opens to the full width of the bag, so you can see everything you packed.',
+    details: ['Rigid framed top that opens full width', 'Rolled smooth leather handles', 'Two closing straps with brass-toned studs', 'Rings at both ends for a shoulder strap'],
+    dimensions: [
+      { label: 'Length', value: '480 mm' },
+      { label: 'Height, to the frame', value: '310 mm' },
+      { label: 'Depth', value: '230 mm' },
+    ],
+    outline: { shape: 'frame', width: 480, height: 310, radius: 20 },
+    finishes: [OXBLOOD, BLACK, ESPRESSO],
+    shots: {
+      main: { label: 'Front', alt: '{finish} Embossed Duffle standing upright, its framed top closed and two rolled handles raised' },
+      alt: { label: 'Other side', alt: '{finish} Embossed Duffle turned to show its shape from the other side' },
+      detail: { label: 'Frame', alt: 'Close view of the {finish} Embossed Duffle’s frame, handle and crocodile-pressed surface' },
+    },
+    pairsWith: ['long-wallet', 'travel-wash-bag', 'dress-belt'],
+  },
+  {
+    id: 'weekender',
+    name: 'Weekender',
+    category: 'bags',
+    pricePence: 29500,
+    line: 'Two nights, one bag.',
+    description:
+      'A soft-sided holdall with rolled handles long enough for the crook of your arm. The straps run right down to the base, and a stitched panel covers the part that meets the floor.',
+    details: ['Full-length top zip', 'Rolled handles on brass-toned loops', 'Stitched lower panel', 'Rings at both ends for a shoulder strap'],
+    dimensions: [
+      { label: 'Length', value: '520 mm' },
+      { label: 'Height, to the zip', value: '290 mm' },
+      { label: 'Depth', value: '240 mm' },
+    ],
+    outline: { shape: 'bag', width: 520, height: 290, radius: 60 },
+    finishes: [COGNAC, ESPRESSO, BLACK],
+    shots: {
+      main: { label: 'Front', alt: '{finish} Weekender holdall standing upright, rolled handles raised' },
+      alt: { label: 'Other side', alt: '{finish} Weekender holdall turned to show its end panel, ring and top zip' },
+      detail: { label: 'Handle', alt: 'Close view of the {finish} Weekender’s brass-toned loop, handle and stitched strap' },
+    },
+    pairsWith: ['passport-cover', 'travel-wash-bag', 'reversible-belt'],
+  },
+  {
+    id: 'laptop-briefcase',
+    name: 'Laptop Briefcase',
+    category: 'bags',
+    pricePence: 22500,
+    line: 'One lock, one handle, room for the day.',
+    description:
+      'A structured case that stands up by the desk and stays square. The front flap closes on a single lock, and there is room behind it for a laptop, a notebook and the charger you nearly left behind.',
+    details: ['Full-width flap with a brass-toned lock', 'Shaped, padded top handle', 'Slip pocket on the back', 'Stands on its own base'],
+    dimensions: [
+      { label: 'Width', value: '400 mm' },
+      { label: 'Height', value: '300 mm' },
+      { label: 'Depth', value: '95 mm' },
+    ],
+    outline: { shape: 'brief', width: 400, height: 300, radius: 22 },
+    finishes: [COGNAC, ESPRESSO, BLACK],
+    shots: {
+      main: { label: 'Front', alt: '{finish} Laptop Briefcase standing upright, its front flap closed with a brass-toned lock' },
+      alt: { label: 'Back', alt: '{finish} Laptop Briefcase from behind, showing its slip pocket and stitched side' },
+      detail: { label: 'Lock', alt: 'Close view of the {finish} Laptop Briefcase’s lock and stitched flap edge' },
+    },
+    pairsWith: ['slim-folio', 'dress-belt', 'zip-organiser'],
+  },
+  {
+    id: 'hand-carry',
+    name: 'Hand Carry',
+    category: 'bags',
+    pricePence: 15900,
+    line: 'A barrel bag for one night.',
+    description:
+      'Round ends, a soft tumbled body and two bands that run right the way under it. The handles meet in a wrapped grip, so it is as easy to pick up in a hurry as it is to carry.',
+    details: ['Full-length top zip', 'Two bands that run under the bag', 'Handles joined by a wrapped grip', 'Tumbled grain that hides small marks'],
+    dimensions: [
+      { label: 'Length', value: '420 mm' },
+      { label: 'Height', value: '225 mm' },
+      { label: 'Depth', value: '225 mm' },
+    ],
+    outline: { shape: 'bag', width: 420, height: 225, radius: 34 },
+    finishes: [CHESTNUT, BLACK, FOREST],
+    shots: {
+      main: { label: 'Front', alt: '{finish} Hand Carry barrel bag, one round end toward us, handles joined at the top' },
+      alt: { label: 'End', alt: '{finish} Hand Carry seen from its round end' },
+      detail: { label: 'Grip', alt: 'Close view of the {finish} Hand Carry’s wrapped grip and studs' },
+    },
+    pairsWith: ['travel-wash-bag', 'zip-organiser', 'casual-belt'],
+  },
+  {
+    id: 'slim-folio',
+    name: 'Slim Folio',
+    category: 'bags',
+    pricePence: 13500,
+    line: 'A document case with no metal at all.',
+    description:
+      'Papers go in flat, the flap folds over and its tongue tucks under a strap. Nothing to click, nothing to scratch a screen, and slim enough to slide inside a bigger bag.',
+    details: ['Fits A4 papers or a slim laptop', 'Tuck-under strap closure', 'Cross-pressed grain', 'Painted edges all round'],
+    dimensions: [
+      { label: 'Width', value: '355 mm' },
+      { label: 'Height', value: '255 mm' },
+      { label: 'Depth', value: '22 mm' },
+    ],
+    outline: { shape: 'case', width: 355, height: 255, radius: 8 },
+    finishes: [BLACK, NAVY, STONE],
+    shots: {
+      main: { label: 'Front', alt: '{finish} Slim Folio standing upright, its flap tucked under a leather strap' },
+      alt: { label: 'Open', alt: '{finish} Slim Folio lying down with its flap open and the corner of a blank sheet showing' },
+      detail: { label: 'Strap', alt: 'Close view of the {finish} Slim Folio’s tongue tucked under its strap' },
+    },
+    pairsWith: ['laptop-briefcase', 'zip-pouch', 'classic-watch-strap'],
+  },
+  // Travel and small pieces
+  {
+    id: 'travel-wash-bag',
+    name: 'Travel Wash Bag',
+    category: 'travel',
+    pricePence: 12900,
+    line: 'Opens wide, stands on its own.',
+    description:
+      'A boxy bag that stays upright by the basin. The zip runs the whole length of the top, and the end handle gives you something to grab or hang.',
+    details: ['Full-length top zip', 'Grab handle at one end', 'Flat base, so it stands unaided', 'Painted edge along both end panels'],
+    dimensions: [
+      { label: 'Length', value: '270 mm' },
+      { label: 'Height', value: '143 mm' },
+      { label: 'Depth', value: '115 mm' },
+    ],
+    outline: { shape: 'case', width: 270, height: 143, radius: 22 },
+    finishes: [ESPRESSO, TAN, BLACK],
+    shots: {
+      main: { label: 'Side', alt: '{finish} Travel Wash Bag standing on its base, zip closed, with a leather handle at the end' },
+      alt: { label: 'End handle', alt: '{finish} Travel Wash Bag seen from the end, showing its curved grab handle and long top zip' },
+      detail: { label: 'Zip', alt: 'Close view of the {finish} Travel Wash Bag’s zip, leather pull and stitched top edge' },
+    },
+    pairsWith: ['weekender', 'zip-pouch', 'passport-cover'],
   },
   {
     id: 'passport-cover',
@@ -194,52 +521,61 @@ export const products: readonly Product[] = [
     pairsWith: ['weekender', 'fold-cardholder', 'travel-wash-bag'],
   },
   {
-    id: 'travel-wash-bag',
-    name: 'Travel Wash Bag',
+    id: 'zip-pouch',
+    name: 'Zip Pouch',
     category: 'travel',
-    pricePence: 12900,
-    line: 'Opens wide, stands on its own.',
+    pricePence: 6500,
+    line: 'A flat home for cables, pens and receipts.',
     description:
-      'A boxy bag that stays upright by the basin. The zip runs the whole length of the top, and the end handle gives you something to grab or hang.',
-    details: ['Full-length top zip', 'Grab handle at one end', 'Flat base, so it stands unaided', 'Painted edge along both end panels'],
+      'A slim pouch for the small things that sink to the bottom of a bag. The zip runs the full width, and its leather pull is easy to find by touch.',
+    details: ['Full-width brass-toned zip', 'Stitched leather zip pull', 'One open compartment', 'Lies flat beside a tablet or notebook'],
     dimensions: [
-      { label: 'Length', value: '270 mm' },
-      { label: 'Height', value: '143 mm' },
-      { label: 'Depth', value: '115 mm' },
+      { label: 'Width', value: '188 mm' },
+      { label: 'Height', value: '128 mm' },
+      { label: 'Depth', value: '14 mm' },
     ],
-    outline: { shape: 'case', width: 270, height: 143, radius: 22 },
-    finishes: [ESPRESSO, TAN, BLACK],
+    outline: { shape: 'case', width: 188, height: 128, radius: 13 },
+    finishes: [OXBLOOD, COGNAC, BLACK],
     shots: {
-      main: { label: 'Side', alt: '{finish} Travel Wash Bag standing on its base, zip closed, with a leather handle at the end' },
-      alt: { label: 'End handle', alt: '{finish} Travel Wash Bag seen from the end, showing its curved grab handle and long top zip' },
-      detail: { label: 'Zip', alt: 'Close view of the {finish} Travel Wash Bag’s zip, leather pull and stitched top edge' },
+      main: { label: 'Front', alt: '{finish} Zip Pouch upright, with a brass-toned zip running the full width near the top' },
+      alt: { label: 'Laid flat', alt: '{finish} Zip Pouch lying flat at an angle, zip closed' },
+      detail: { label: 'Zip', alt: 'Close view of the {finish} Zip Pouch’s zip teeth, slider and stitched leather pull' },
     },
-    pairsWith: ['weekender', 'zip-pouch', 'passport-cover'],
+    pairsWith: ['travel-wash-bag', 'loop-keyring', 'classic-bifold'],
   },
   {
-    id: 'weekender',
-    name: 'Weekender',
+    id: 'loop-keyring',
+    name: 'Loop Keyring',
     category: 'travel',
-    pricePence: 29500,
-    line: 'Two nights, one bag.',
+    pricePence: 2500,
+    line: 'One strap, looped and riveted.',
     description:
-      'A soft-sided holdall with rolled handles long enough for the crook of your arm. The straps run right down to the base, and a stitched panel covers the part that meets the floor.',
-    details: ['Full-length top zip', 'Rolled handles on brass-toned loops', 'Stitched lower panel', 'Rings at both ends for a shoulder strap'],
+      'A short strap folded into a loop wide enough for a finger or a belt. Easy to spot on a table, and easy to find in a pocket.',
+    details: ['Brass-toned split ring', 'Single rivet and eyelet', 'Loop fits over a finger or a belt', 'Stitched along both edges'],
     dimensions: [
-      { label: 'Length', value: '520 mm' },
-      { label: 'Height, to the zip', value: '290 mm' },
-      { label: 'Depth', value: '240 mm' },
+      { label: 'Length, with ring', value: '124 mm' },
+      { label: 'Loop', value: '48 mm' },
+      { label: 'Strap', value: '17 mm' },
     ],
-    outline: { shape: 'bag', width: 520, height: 290, radius: 60 },
-    finishes: [COGNAC, ESPRESSO, BLACK],
+    outline: { shape: 'loop', width: 124, height: 48, radius: 24 },
+    finishes: [TAN, ESPRESSO, BLACK],
     shots: {
-      main: { label: 'Front', alt: '{finish} Weekender holdall standing upright, rolled handles raised' },
-      alt: { label: 'Other side', alt: '{finish} Weekender holdall turned to show its end panel, ring and top zip' },
-      detail: { label: 'Handle', alt: 'Close view of the {finish} Weekender’s brass-toned loop, handle and stitched strap' },
+      main: { label: 'Loop', alt: '{finish} Loop Keyring lying on its side, showing the open leather loop and brass-toned ring' },
+      alt: { label: 'With keys', alt: '{finish} Loop Keyring with two keys on the ring' },
+      detail: { label: 'Rivet', alt: 'Close view of the {finish} Loop Keyring’s eyelet, rivet and layered strap edge' },
     },
-    pairsWith: ['passport-cover', 'travel-wash-bag', 'reversible-belt'],
+    pairsWith: ['fold-cardholder', 'zip-pouch', 'reversible-belt'],
   },
 ]
+
+/** Written and priced, but still waiting for pictures. Remove an id here once its files are in public/media/stills. */
+const awaitingPictures: readonly string[] = [
+  'coin-bifold', 'stud-card-case', 'zip-organiser', 'money-clip', 'dress-belt', 'casual-belt',
+  'classic-watch-strap', 'contrast-strap', 'embossed-duffle', 'laptop-briefcase', 'hand-carry', 'slim-folio',
+]
+export const products: readonly Product[] = everything
+  .filter((p) => !awaitingPictures.includes(p.id))
+  .map((p) => ({ ...p, pairsWith: p.pairsWith.filter((id) => !awaitingPictures.includes(id)) }))
 
 export const HERO_ID = 'fold-cardholder'
 export const NOTICE = 'Preview collection · Sample products and prices'

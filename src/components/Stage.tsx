@@ -13,6 +13,9 @@ const hero = getProduct(HERO_ID)
 /** Loaded and decodable: a failed image also reports itself as complete. */
 const usable = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
 
+/** How long the film takes to catch up with the finger: enough to smooth a wheel, too short to feel late. */
+const EASE_MS = 50
+
 interface Props {
   onAdded: () => void
   /** False while another page is showing. */
@@ -115,6 +118,8 @@ function StageFilm({ onAdded, active }: Props) {
     let run = 1
     let box = frameBox(innerWidth, innerHeight)
     let settled = false
+    let past = false
+    let before = performance.now()
     const arrived = performance.now()
 
     const measure = () => {
@@ -159,24 +164,32 @@ function StageFilm({ onAdded, active }: Props) {
       thread.current!.style.transform = `scaleX(${clamp01(x / 0.74).toFixed(4)})`
       thread.current!.style.opacity = (1 - smooth(0.74, 0.8, x)).toFixed(3)
       rule.current!.style.transform = `scaleX(${smooth(0.73, 0.85, x).toFixed(4)})`
-      setTone(scrollY > top + run + 8 ? 'solid' : x > 0.66 ? 'light' : 'dark')
+      // Below the stage, other sections look after the header.
+      const below = scrollY > top + run + 8
+      if (!below || !past) setTone(below ? 'solid' : x > 0.66 ? 'light' : 'dark')
+      past = below
       if (x > 0.01) setLit(false)
     }
 
-    const tick = () => {
+    const tick = (now = performance.now()) => {
       raf = 0
+      const dt = Math.min(64, Math.max(1, now - before))
+      before = now
       const target = clamp01((scrollY - top) / run)
       const gap = target - p.current
       // On arrival the page may still be moving to a remembered position: go straight there, without replaying the film.
       const direct = !settled || Math.abs(gap) < 0.0008 || performance.now() - arrived < 300
-      const next = direct ? target : p.current + gap * 0.28
+      // Eased by elapsed time, so the film moves at the same pace on 60 and 120 Hz screens.
+      const next = direct ? target : p.current + gap * (1 - Math.exp(-dt / EASE_MS))
       settled = true
       p.current = next
       paint(next)
       if (Math.abs(target - next) > 0) kick()
     }
     const kick = () => {
-      if (!raf) raf = requestAnimationFrame(tick)
+      if (raf) return
+      if (performance.now() - before > 100) before = performance.now() - 16 // waking up: count one frame, not the pause
+      raf = requestAnimationFrame(tick)
     }
 
     wake.current = kick
@@ -272,14 +285,13 @@ function StageFilm({ onAdded, active }: Props) {
 
 /** One warm light runs along the cardholder's painted edge, once, as the page opens. */
 function EdgeLight({ cut }: { cut: 'wide' | 'tall' }) {
-  const { width, height } = film[cut]
   return (
-    <svg className="edge-light" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <svg className="edge-light" viewBox={cut === 'wide' ? '0 0 1280 720' : '0 0 640 1138'} aria-hidden="true">
       <path pathLength={100} d={EDGE[cut]} />
     </svg>
   )
 }
-/** Projected from the 3D model by studio/measure.py. */
+/** Projected from the 3D model by studio/measure.py, at 1280 x 720 and 640 x 1138. */
 const EDGE = {
   wide: 'M590.5 580.5L586.4 551.1L582.3 521.7L578.1 492.1L574 462.4L569.8 432.5L565.6 402.6L561.4 372.5L557.2 342.3L553 312L548.7 281.6L544.4 251.1L544.3 241.8L546.7 232.8L551.2 224.6L557.6 217.8L565.6 212.9L574.4 210.3L617.6 203.3L702.9 189.4L787.1 175.7L870 162.2L951.7 149L1032.3 135.9L1040.8 135.7L1048.9 137.8L1056.1 142.1L1061.9 148.3L1065.9 155.9L1067.9 164.4L1070.5 189.1L1075.6 238.4L1080.8 287.3L1085.8 335.9',
   tall: 'M87 591.5L83.4 566.2L79.7 540.7L76 515.1L72.3 489.4L68.6 463.6L64.9 437.7L61.1 411.6L57.4 385.5L53.6 359.2L49.8 332.8L46 306.2L45.9 298.2L47.9 290.3L51.8 283.1L57.4 277.2L64.4 272.8L72.1 270.4L109.8 263.9L184.6 251L258.2 238.3L330.9 225.7L402.5 213.3L473.2 201.1L480.6 200.9L487.7 202.7L494 206.3L499.1 211.6L502.6 218.2L504.3 225.7L508.8 268.7L513.2 311.4L519.7 374.9',
@@ -292,8 +304,11 @@ function StageStills({ onAdded, active }: Props) {
   const [cut, setCut] = useState(() => frameBox(innerWidth, innerHeight).cut)
   useEffect(() => {
     if (!active) return
+    let past = false
     const update = () => {
-      setTone(dark.current!.getBoundingClientRect().bottom > 40 ? 'dark' : 'solid')
+      const below = dark.current!.getBoundingClientRect().bottom <= 40
+      if (!below || !past) setTone(below ? 'solid' : 'dark')
+      past = below
       setCut(frameBox(innerWidth, innerHeight).cut)
     }
     update()

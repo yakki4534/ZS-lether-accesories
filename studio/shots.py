@@ -1,4 +1,5 @@
-"""Shot list for the collection. Usage: python shots.py OUT SCALE SPP [id[:finish[:shot]] ...]"""
+"""Shot list for the collection. Usage: python shots.py OUT SCALE SPP [id[:finish[:shot]] ...]
+Close-ups are rendered at 1.45 x SCALE, because the site shows them largest."""
 import os, sys, time
 
 from products import *
@@ -13,22 +14,28 @@ FINISHES = {
 # view: azimuth (0 = straight on, + = from the right), elevation; fill = share of the frame
 SHOTS = {
     "fold-cardholder": dict(size=105, main=dict(turn=16, az=-4, el=15, fill=.72), alt=dict(turn=-34, az=0, el=38, fill=.74, kw=dict(card=7)),
-                            detail=dict(turn=16, at=(-44, -4, 44), off=(-46, -118, 44), lens=100, f=.55)),
+                            detail=dict(turn=16, at=(-44, -4, 44), off=(-46, -118, 44), lens=100, f=1.5)),
     "classic-bifold": dict(size=120, main=dict(turn=-40, az=-3, el=17, fill=.72), alt=dict(turn=-160, az=0, el=33, fill=.80, kw=dict(alpha=140)),
-                           detail=dict(turn=-40, at=(88, 0, 80), off=(30, -150, 96), lens=100, f=.5)),
+                           detail=dict(turn=-40, at=(84, 0, 74), off=(-52, -150, 62), lens=100, f=1.7)),
     "zip-pouch": dict(size=190, main=dict(turn=-15, az=-3, el=15, fill=.76), alt=dict(turn=0, flat=True, roll=-24, az=0, el=52, fill=.80),
-                      detail=dict(turn=-15, at=(-52, -5, 92), off=(-40, -190, 70), lens=100, f=.6)),
+                      detail=dict(turn=-15, at=(-52, -5, 92), off=(-40, -190, 70), lens=100, f=1.5)),
     "loop-keyring": dict(size=100, main=dict(turn=26, az=0, el=40, fill=.74), alt=dict(turn=-28, az=0, el=52, fill=.78, kw=dict(keys=True)),
-                         detail=dict(turn=26, at=(4, -3, 9), off=(-24, -96, 74), lens=100, f=.55)),
+                         detail=dict(turn=26, at=(4, -3, 9), off=(-24, -96, 74), lens=100, f=1.4)),
     "reversible-belt": dict(size=150, main=dict(turn=-6, az=-4, el=27, fill=.78), alt=dict(turn=14, az=0, el=40, fill=1.16, cx=.24, kw=dict(pose="turn")),
-                            detail=dict(turn=-6, at=(34, -56, 24), off=(26, -170, 74), lens=100, f=.65)),
+                            detail=dict(turn=-6, at=(34, -56, 24), off=(26, -170, 74), lens=100, f=1.6)),
     "passport-cover": dict(size=150, main=dict(turn=-32, az=-3, el=15, fill=.72), alt=dict(turn=-158, az=0, el=28, fill=.80, kw=dict(alpha=136)),
-                           detail=dict(turn=-32, at=(40, -1, 82), off=(-50, -190, 60), lens=100, f=.6)),
+                           detail=dict(turn=-32, at=(40, -1, 82), off=(-50, -190, 60), lens=100, f=1.8)),
     "travel-wash-bag": dict(size=250, main=dict(turn=-30, az=-2, el=19, fill=.74), alt=dict(turn=-62, az=0, el=26, fill=.70),
-                            detail=dict(turn=-30, at=(-88, -8, 140), off=(-70, -250, 150), lens=100, f=.9)),
+                            detail=dict(turn=-30, at=(-88, -8, 140), off=(-70, -250, 150), lens=100, f=1.6)),
     "weekender": dict(size=520, main=dict(turn=-30, az=-2, el=14, fill=.80), alt=dict(turn=36, az=0, el=22, fill=.80),
-                      detail=dict(turn=-30, at=(-104, -112, 176), off=(-90, -520, 170), lens=100, f=1.4)),
+                      detail=dict(turn=-30, at=(-104, -112, 176), off=(-90, -520, 170), lens=100, f=2.6)),
 }
+
+
+for _m in ("goods_wallets", "goods_straps", "goods_bags"):          # each later group of pieces keeps its models, finishes and shots together
+    if os.path.exists(os.path.join(HERE, _m + ".py")):
+        _g = __import__(_m)
+        BUILD.update(_g.BUILD); FINISHES.update(_g.FINISHES); SHOTS.update(_g.SHOTS)
 
 
 def meshes():
@@ -88,12 +95,13 @@ def frame(az, el, lens, fill, aspect=1.0, cx=0.0, cy=0.0):
 
 
 def daylight(size, warm=1.0):
+    """One tall window raking in from the left, a hairline from behind, and a little bounce from the front."""
     k = size / 100.0
     p = k * k
-    area("window", (-300 * k, -230 * k, 430 * k), (0, 0, 25 * k), (240 * k, 280 * k), 360 * p, (1, .965, .91))
-    area("edge", (230 * k, 330 * k, 380 * k), (0, 0, 40 * k), (90 * k, 300 * k), 26 * p, (1, .95, .88))
-    area("front", (240 * k, -560 * k, 170 * k), (0, 0, 30 * k), (420 * k, 420 * k), 22 * p, (.96, .975, 1))
-    world((1, .985, .96), .42)
+    area("window", (-430 * k, -190 * k, 330 * k), (0, 0, 30 * k), (200 * k, 300 * k), 590 * p, (1, .96, .90))
+    area("edge", (260 * k, 330 * k, 330 * k), (0, 0, 40 * k), (70 * k, 300 * k), 44 * p, (1, .95, .88))
+    area("front", (200 * k, -560 * k, 190 * k), (0, 0, 30 * k), (380 * k, 380 * k), 24 * p, (.97, .98, 1))
+    world((1, .985, .96), .34, mirror=1.0)
     return catcher(20000 if size > 300 else 9000)
 
 
@@ -131,7 +139,7 @@ if __name__ == "__main__":
         pid, fin, sh = (w.split(":") + ["", ""])[:3]
         for f in ([fin] if fin else FINISHES[pid]):
             for k in ([sh] if sh else ["main", "detail", "alt"]):
-                p = f"{out}/{pid}_{f}_{k}.png"
+                p = f"{out}/{pid}_{f}_{k}.png"; w_ = round(px * 1.4545) if k == "detail" else px
                 if os.path.exists(p) and "--force" not in sys.argv:
                     continue
-                t = time.time(); shoot(pid, f, k, p, px, spp); print("RENDER", pid, f, k, round(time.time() - t, 1), flush=True)
+                t = time.time(); shoot(pid, f, k, p, w_, spp); print("RENDER", pid, f, k, round(time.time() - t, 1), flush=True)

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getFinish, getProduct, type Finish } from '../data/catalogue'
+import { getFinish, getProduct, type CategoryId, type Finish } from '../data/catalogue'
 import { addLine, parseBag, removeLine, setQty, type Bag, type NewLine } from './bag'
 
 /** A tiny observable value, saved on this device when storage is available. */
@@ -62,8 +62,28 @@ export const bagActions = {
 }
 export const useBag = (): Bag => useSyncExternalStore(bagStore.subscribe, bagStore.get, bagStore.get)
 
+export const finishActions = {
+  setMany: (chosen: readonly (readonly [productId: string, finishId: string])[]) => finishStore.set({ ...finishStore.get(), ...Object.fromEntries(chosen) }),
+}
+
 /** The chosen finish for a product, shared by the homepage, the tiles and the product page. */
 export function useFinish(productId: string): [Finish, (id: string) => void] {
   const all = useSyncExternalStore(finishStore.subscribe, finishStore.get, finishStore.get)
   return [getFinish(getProduct(productId), all[productId]), (id) => finishStore.set({ ...finishStore.get(), [productId]: id })]
 }
+
+/** Which group the collection is showing. A link such as #bags sets it, and so do the buttons above the grid. */
+let filter: CategoryId | 'all' = 'all'
+const filterListeners = new Set<() => void>()
+export const filterActions = {
+  set(next: CategoryId | 'all') {
+    if (next === filter) return
+    filter = next
+    filterListeners.forEach((l) => l())
+  },
+}
+const onFilter = (l: () => void) => {
+  filterListeners.add(l)
+  return () => void filterListeners.delete(l)
+}
+export const useFilter = () => useSyncExternalStore(onFilter, () => filter, () => filter)

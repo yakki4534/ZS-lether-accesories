@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getProduct, products } from '../src/data/catalogue'
+import { categories, getProduct, products } from '../src/data/catalogue'
 import { addLine, countItems, lineKey, MAX_QTY, parseBag, removeLine, setQty, subtotalPence, type Bag } from '../src/lib/bag'
 import { formatPence } from '../src/lib/price'
 
@@ -60,15 +60,28 @@ describe('bag rules', () => {
 
 describe('catalogue', () => {
   it('matches the brief', () => {
-    expect(products.map((p) => [p.name, p.pricePence])).toEqual([
+    const prices = new Map(products.map((p) => [p.name, p.pricePence]))
+    for (const [name, pence] of [
       ['Fold Cardholder', 4900], ['Classic Bifold', 7900], ['Zip Pouch', 6500], ['Loop Keyring', 2500],
       ['Reversible Belt', 8900], ['Passport Cover', 6900], ['Travel Wash Bag', 12900], ['Weekender', 29500],
-    ])
-    expect(getProduct('reversible-belt').sizes?.options).toEqual(['30', '32', '34', '36', '38'])
+    ] as const) expect([name, prices.get(name)]).toEqual([name, pence])
+    expect(getProduct('reversible-belt').sizes?.options).toEqual(expect.arrayContaining(['30', '32', '34', '36', '38']))
   })
   it('has unique ids and pairings that exist', () => {
     expect(new Set(products.map((p) => p.id)).size).toBe(products.length)
     for (const p of products) for (const id of p.pairsWith) expect(getProduct(id).id).not.toBe(p.id)
+  })
+  it('puts every piece in a group, and leaves no group empty', () => {
+    for (const c of categories) expect(products.filter((p) => p.category === c.id).length).toBeGreaterThan(0)
+    for (const p of products) {
+      expect(p.finishes.length).toBeGreaterThanOrEqual(2)
+      expect(p.dimensions.length).toBeGreaterThan(0)
+      expect(p.pairsWith.length).toBeGreaterThan(0)
+    }
+  })
+  it('keeps product addresses clear of page and group addresses', () => {
+    const taken = new Set<string>([...categories.map((c) => c.id), 'collection', 'about', 'contact', 'bag', 'checkout', 'settings', 'sidebar', 'customize', 'upgrade', 'downloads'])
+    expect(products.filter((p) => taken.has(p.id))).toEqual([])
   })
   it('formats pounds, with pence only when needed', () => {
     expect([4900, 29500, 4950].map(formatPence)).toEqual(['£49', '£295', '£49.50'])
