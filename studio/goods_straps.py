@@ -699,7 +699,7 @@ FINISHES = {"dress-belt": ["black", "espresso", "oxblood"]}
 SHOTS = {
     "dress-belt": dict(size=150, main=dict(turn=0, az=-4, el=27, fill=.80),
                        alt=dict(turn=20, az=0, el=52, fill=1.45, cx=.60, kw=dict(pose="ends")),
-                       detail=dict(turn=0, at=(0, 0, 18), off=(-20, -178, 70), lens=100, f=2.2)),
+                       detail=dict(turn=20, at=(6, 0, 5), off=(-40, -160, 110), lens=100, f=2.4, kw=dict(pose="ends"))),
 }
 BUILD["casual-belt"] = lambda finish="tan", pose="coil": dress_belt(finish, pose, casual=True)
 FINISHES["casual-belt"] = ["tan", "chestnut", "black"]

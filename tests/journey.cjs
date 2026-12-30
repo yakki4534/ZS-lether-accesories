@@ -196,7 +196,7 @@ const groups = {
     await Promise.all(sizes.map(async ([w, h]) => {
       const phone = w < 500 || h < 500
       const p = await open(b, { viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone })
-      for (const at of ['', 'fold-cardholder', 'reversible-belt', 'weekender', 'checkout']) {
+      for (const at of ['', 'fold-cardholder', 'reversible-belt', 'embossed-duffle', 'checkout']) {
         await hash(p, at || 'top')
         const r = await p.evaluate(async () => {
           const main = document.querySelector('main:not([hidden])')
@@ -204,9 +204,9 @@ const groups = {
           await Promise.race([Promise.all([...main.querySelectorAll('img')].map((i) => i.decode().catch(() => 0))), new Promise((r) => setTimeout(r, 4000))])
           const small = [...document.querySelectorAll('.header a, .header button, main:not([hidden]) :is(a, button, label), .footer a, .footer button')].filter((e) => e.offsetParent && !e.disabled && !e.closest('[inert]')).filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.height < 43.5 || b.width < 43.5) }).map((e) => `${e.className || e.textContent.slice(0, 16)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`)
           const noAlt = [...main.querySelectorAll('img:not([alt])')].length
-          return { over: document.documentElement.scrollWidth - innerWidth, broken: [...main.querySelectorAll('img')].filter((i) => i.complete && !i.naturalWidth).map((i) => i.currentSrc.split('/').slice(-2).join('/')), small: [...new Set(small)].slice(0, 4), noAlt }
+          return { cropped: [...main.querySelectorAll('.gallery-strip .photo')].filter((f) => f.firstElementChild.offsetHeight > f.offsetHeight + 1).length, over: document.documentElement.scrollWidth - innerWidth, broken: [...main.querySelectorAll('img')].filter((i) => i.complete && !i.naturalWidth).map((i) => i.currentSrc.split('/').slice(-2).join('/')), small: [...new Set(small)].slice(0, 4), noAlt }
         })
-        check('layout', `${w}x${h} ${at || 'home'}: no sideways scroll, no broken pictures, targets at least 44px`, r.over <= 0 && !r.broken.length && !r.small.length && !r.noAlt, JSON.stringify(r))
+        check('layout', `${w}x${h} ${at || 'home'}: no sideways scroll, no broken pictures, targets at least 44px`, !r.cropped && r.over <= 0 && !r.broken.length && !r.small.length && !r.noAlt, JSON.stringify(r))
       }
       await p.context().close()
     }))

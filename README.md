@@ -36,9 +36,10 @@ file names and the site needs no other change.
 
 | Pictures | Where | Format |
 | --- | --- | --- |
-| Products | `public/media/stills/<product>/<colour>-<main, alt or detail>-<560 or 1100>.webp` | Square. A transparent background lets the shadow fall on the page; a photograph on `#F6F3ED` also works. |
+| Products | `public/media/stills/<product>/<colour>-<main, alt or detail>-<560 or 1100>.webp`, and `-detail-1600.webp` for the close look | Square. A transparent background lets the shadow fall on the page; a photograph on `#F6F3ED` also works. |
 | Leather swatches | `public/media/leather/<leather>.webp` | 160 × 160 |
 | Closing scene | `public/media/travel-wide.webp`, `travel-tall.webp` | 1800 × 1012 and 1000 × 1250 |
+| Leather close-ups | `public/media/grain/<calf, pebble or croc>-<wide or tall>-<0 to 3>.webp` | "Move the light": the same view under four lamps, left to right |
 | Homepage film | `public/media/film/<wide or tall>/<colour>/000.webp` onwards | 1280 × 720 and 640 × 1138, transparent |
 | Film, first and last frames | `public/media/film/<wide or tall>/<colour>-<open or close>.webp` | 2200 × 1238 and 1170 × 2080, transparent |
 
@@ -57,7 +58,8 @@ one. Use the original vector file when it is available.
 - `src/components/Checkout.tsx`: the demo checkout, on its own so that a real
   one can replace it.
 - `src/styles/tokens.css`: colours, type and spacing.
-- `studio/`: the Blender scripts that model and photograph the samples.
+- `src/data/about.ts`, `src/data/contact.ts`: every word on About and Contact, sample details included.
+- `studio/`: the Blender scripts that model and photograph the samples. `products.py` holds the first eight pieces, the `goods_*.py` files the other thirteen.
 
 ## Test it
 
@@ -66,6 +68,7 @@ npm run lint
 npm test                                  # bag rules, prices, missing pictures
 npm run build && npm run preview -- --port 4173
 node tests/journey.cjs                    # whole journeys in Chromium, needs Playwright
+node tests/pages.cjs                      # About, Contact, the enquiry form and the phone menu
 ```
 
 ## Make the sample pictures again
@@ -78,6 +81,7 @@ cd studio
 python hide.py                                      # leather grain textures
 python shots.py out/stills 1100 16                  # product pictures
 python film.py wide cognac out/film 1280 720 16     # one cut of the film
+python grain.py calf cognac wide out/grain 1600 900 14   # the leather close-ups
 python scenes.py travel_wide out/scene/wide.png 1800 1012 24
 python export.py out ../public/media                # clean up and convert
 ```

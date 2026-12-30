@@ -487,6 +487,7 @@
 }
 .gallery-strip .photo {
   height: 100%;
+  grid-template-rows: minmax(0, 1fr); /* the picture fits the frame, never the other way round */
   transform-origin: var(--look, 50% 50%);
   transition: transform 0.6s var(--ease), opacity 0.5s;
 }

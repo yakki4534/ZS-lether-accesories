@@ -70,7 +70,7 @@ export const categories: readonly { id: CategoryId; name: string; line: string }
   { id: 'travel', name: 'Travel and small pieces', line: 'For keys, cables, passports and the bathroom shelf.' },
 ]
 
-const everything: readonly Product[] = [
+export const products: readonly Product[] = [
   // Wallets
   {
     id: 'long-wallet',
@@ -352,8 +352,8 @@ const everything: readonly Product[] = [
     sizes: LUGS,
     shots: {
       main: { label: 'Fastened', alt: '{finish} Contrast Strap fastened into a loop, standing on its edge' },
-      alt: { label: 'Laid flat', alt: '{finish} Contrast Strap laid flat, both halves showing' },
-      detail: { label: 'Stitching', alt: 'Close view of the {finish} Contrast Strap’s pressed surface, pale stitching and buckle' },
+      alt: { label: 'Laid flat', alt: '{finish} Contrast Strap laid flat, one half face up and the other turned over' },
+      detail: { label: 'Stitching', alt: 'Close view of the {finish} Contrast Strap’s pressed surface and pale stitching' },
     },
     pairsWith: ['casual-belt', 'classic-watch-strap', 'stud-card-case'],
   },
@@ -567,15 +567,6 @@ const everything: readonly Product[] = [
     pairsWith: ['fold-cardholder', 'zip-pouch', 'reversible-belt'],
   },
 ]
-
-/** Written and priced, but still waiting for pictures. Remove an id here once its files are in public/media/stills. */
-const awaitingPictures: readonly string[] = [
-  'coin-bifold', 'stud-card-case', 'zip-organiser', 'money-clip', 'dress-belt', 'casual-belt',
-  'classic-watch-strap', 'contrast-strap', 'embossed-duffle', 'laptop-briefcase', 'hand-carry', 'slim-folio',
-]
-export const products: readonly Product[] = everything
-  .filter((p) => !awaitingPictures.includes(p.id))
-  .map((p) => ({ ...p, pairsWith: p.pairsWith.filter((id) => !awaitingPictures.includes(id)) }))
 
 export const HERO_ID = 'fold-cardholder'
 export const NOTICE = 'Preview collection · Sample products and prices'

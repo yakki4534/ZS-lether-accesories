@@ -3,7 +3,7 @@
 Kept up to date at every milestone. Read this first, then `README.md` (how the site
 works) and `RENDER.md` (how to put it online).
 
-**Branch:** `claude/clever-hypatia-58341b`. **Status:** phase two in progress. Nothing is deployed.
+**Branch:** `claude/clever-hypatia-58341b`. **Status:** phase two complete. Nothing is deployed.
 **Rules that always apply:** demonstration only. No real payments or orders, no personal details
 sent or stored, no deployment or cost without the owner's explicit approval. No supplier name,
 supplier price or supplier photograph on the site.
@@ -21,13 +21,27 @@ supplier price or supplier photograph on the site.
 - **Move the light** (`src/components/Grain.tsx`, `studio/grain.py`): a leather close-up whose light follows the scroll or finger.
 - **Render files**: `render.yaml`, `.node-version`, `RENDER.md`, and `tests/serve.mjs`, which serves the build with Render's headers.
 
-## In progress
+- **Thirteen new pieces** (`studio/goods_*.py`, `src/data/catalogue.ts`), so the shop has 21. Every piece has its own
+  model, three pictures in each colour, sizes where they matter, and matching pieces.
+- **About Us and Contact Us** (`src/data/about.ts`, `src/data/contact.ts`). The story is fictional and says so. The form
+  checks its fields and confirms, but sends and stores nothing.
+- **Phone menu, grouped footer, links to each group** (`#wallets`, `#belts`, `#bags`, `#travel`).
 
-- About Us and Contact Us pages.
-- Twelve new products (models, pictures, catalogue entries).
-- The scroll film at higher resolution and frame count.
+## Checks
+
+`npm test` covers the bag, the catalogue, the enquiry form and the presence of every picture. `tests/journey.cjs` and
+`tests/pages.cjs` drive the built site in Chromium at nine screen sizes. See `README.md` for how to run them.
+
+## Known limits
+
+- Checked in Chromium only. Not yet opened on a real iPhone, in Safari or with a screen reader.
+- Render itself has not been used: `RENDER.md` and `render.yaml` are prepared, and the build was served locally with the same headers.
+- The opening film still uses the first set of materials, at 1280 x 720 and 640 x 1138. `studio/film.py` is set up for a
+  sharper, longer version (80 and 68 frames); after rendering it, change the sizes and frame counts in `src/data/media.ts`.
+- Products, prices, dimensions, the founders and all contact details are samples.
 
 ## Next
 
-1. Finish the items above, extend the tests, run three review passes.
-2. Update the private preview and the screenshots.
+1. Replace the samples in `src/data/` with real products, prices and photographs.
+2. Try the preview on an iPhone and note anything that feels wrong.
+3. Follow `RENDER.md` when ready to go live. Payments and real enquiries are separate, later decisions.
