@@ -28,7 +28,7 @@ def load(path):
     return np.asarray(Image.open(path).convert("RGBA")).astype(np.float32) / 255
 
 
-def clean(im, shadow=1.0, tint=(0x3a, 0x26, 0x1a), strength=.80, vignette=False):
+def clean(im, shadow=1.0, tint=(0x3a, 0x26, 0x1a), strength=.80, vignette=False, foot=False):
     a = im[..., 3:4]
     pm = np.concatenate([im[..., :3] * a, a], -1)
     gy, gx = np.gradient(ndi.gaussian_filter(a[..., 0], 2.0))
@@ -52,6 +52,10 @@ def clean(im, shadow=1.0, tint=(0x3a, 0x26, 0x1a), strength=.80, vignette=False)
         y, x = np.mgrid[0:h, 0:wd]
         e = np.minimum(np.minimum(x, wd - 1 - x) / wd, np.minimum(y, h - 1 - y) / h)
         f = np.clip(e / .22, 0, 1)[..., None]
+        k = k * f * f * (3 - 2 * f)
+    if foot:                                                       # film frames can be shown smaller than the stage
+        h = a.shape[0]
+        f = np.clip((h - 1 - np.arange(h)) / h / .24, 0, 1)[:, None, None]
         k = k * f * f * (3 - 2 * f)
     a2 = np.where(sh > 0, a * (1 - sh * (1 - k)), a)
     a2 = np.where(sh > .5, np.maximum(a2 - .030, 0) / .970, a2)        # let the wide ambient veil go, keep the contact shadow

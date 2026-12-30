@@ -13,7 +13,7 @@ export const film = {
   tall: { width: 640, height: 1138, frames: 52 },
 } as const
 /** Finishes whose whole film has been shot. The others show their opening and closing pictures instead. */
-const FILMED: readonly string[] = ['cognac']
+const FILMED: readonly string[] = ['cognac', 'espresso', 'black']
 export const isFilmed = (finish: string) => FILMED.includes(finish)
 /** The two frames that stand for the film when nothing may move. Shot for every finish. */
 export const stillFrames = { wide: { edge: 22, fold: 42 }, tall: { edge: 18, fold: 34 } } as const

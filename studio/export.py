@@ -6,12 +6,12 @@ from develop import *
 COUNT = {"wide": 64, "tall": 52}
 
 
-def save(im, path, q=80, size=None):
+def save(im, path, q=80, size=None, alpha=85):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     p = pil(im)
     if size:
         p = p.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
-    p.save(path, "WEBP", quality=q, alpha_quality=85, method=5)
+    p.save(path, "WEBP", quality=q, alpha_quality=alpha, method=5)
 
 
 def job(a):
@@ -19,7 +19,7 @@ def job(a):
     if kind == "film":
         cut, i, fin = x
         p = .9 * i / (COUNT[cut] - 1)
-        save(falloff(clean(load(src), ss(.56, .78, p)), .50 * (1 - ss(.55, .78, p)), fin == "black"), dst, 76)
+        save(falloff(clean(load(src), ss(.56, .78, p), foot=True), .50 * (1 - ss(.55, .78, p)), fin == "black"), dst, 76, alpha=100 if p > .55 else 85)   # soft shadows band otherwise
     elif kind == "still":
         im = clean(load(src), vignette=True)
         save(im, dst + "-1100.webp", 82, (1100, 1100)); save(im, dst + "-560.webp", 80, (560, 560))
