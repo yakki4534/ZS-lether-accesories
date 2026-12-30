@@ -9,9 +9,14 @@ export const chip = (leather: LeatherId) => `./media/leather/${leather}.webp`
 export type Cut = 'wide' | 'tall'
 /** Film frames are RGBA so the page colour can change behind the picture. */
 export const film = {
-  wide: { width: 1280, height: 720, frames: 64, hold: 21 },
-  tall: { width: 640, height: 1138, frames: 52, hold: 18 },
+  wide: { width: 1280, height: 720, frames: 64 },
+  tall: { width: 640, height: 1138, frames: 52 },
 } as const
+/** Finishes whose whole film has been shot. The others show their opening and closing pictures instead. */
+const FILMED: readonly string[] = ['cognac']
+export const isFilmed = (finish: string) => FILMED.includes(finish)
+/** The two frames that stand for the film when nothing may move. Shot for every finish. */
+export const stillFrames = { wide: { edge: 22, fold: 42 }, tall: { edge: 18, fold: 34 } } as const
 /** The opening finish is shot at full density; the others at every second frame. */
 export const filmStep = (finish: string) => (finish === 'cognac' ? 1 : 2)
 export const filmFrame = (cut: Cut, finish: string, i: number) => `./media/film/${cut}/${finish}/${String(i).padStart(3, '0')}.webp`

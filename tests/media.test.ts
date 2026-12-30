@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getProduct, HERO_ID, products, type ShotId } from '../src/data/catalogue'
-import { chip, film, filmFrame, filmRest, filmStep, still, travelScene, type Cut } from '../src/data/media'
+import { chip, film, filmFrame, filmRest, filmStep, isFilmed, still, stillFrames, travelScene, type Cut } from '../src/data/media'
 import { frameBox } from '../src/lib/film'
 
 const missing = (paths: string[]) => paths.filter((p) => !existsSync(join(import.meta.dirname, '../public', p)))
@@ -18,7 +18,9 @@ describe('every picture the site can ask for exists', () => {
     const want = cuts.flatMap((cut) => [
       travelScene(cut),
       ...getProduct(HERO_ID).finishes.flatMap((f) => {
-        const frames: string[] = [filmRest(cut, f.id, 'open'), filmRest(cut, f.id, 'close'), filmFrame(cut, f.id, film[cut].frames - 1)]
+        const frames: string[] = [filmRest(cut, f.id, 'open'), filmRest(cut, f.id, 'close'), filmFrame(cut, f.id, stillFrames[cut].edge), filmFrame(cut, f.id, stillFrames[cut].fold)]
+        if (!isFilmed(f.id)) return frames
+        frames.push(filmFrame(cut, f.id, film[cut].frames - 1))
         for (let i = 0; i < film[cut].frames; i += filmStep(f.id)) frames.push(filmFrame(cut, f.id, i))
         return frames
       }),

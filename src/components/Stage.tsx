@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
 import { getProduct, HERO_ID, altText } from '../data/catalogue'
-import { film, filmFrame, filmRest } from '../data/media'
+import { film, filmFrame, filmRest, isFilmed, stillFrames } from '../data/media'
 import { clamp01, FILM_END, frameBox, frameTransform, ground, Reel, smooth } from '../lib/film'
 import { useStillEdition } from '../lib/hooks'
 import { formatPence } from '../lib/price'
@@ -142,12 +142,15 @@ function StageFilm({ onAdded, active }: Props) {
       frame.current!.style.transform = frameTransform(x, box)
       reel.current?.draw(reel.current.frameAt(x))
       // Sharp stills stand in at both ends when they have really arrived; the film covers for them until then.
-      const hasFilm = canvas.current!.dataset.ready === '1'
+      const hasFilm = !!canvas.current!.dataset.ready
       const opening = usable(openImg.current!) && (hasFilm ? x < 0.004 : x < 0.6 || !usable(closeImg.current!))
       const closing = !opening && usable(closeImg.current!) && (hasFilm ? x >= FILM_END - 0.001 : true)
-      openImg.current!.style.visibility = opening || (!closing && !hasFilm) ? 'visible' : 'hidden'
-      closeImg.current!.style.visibility = closing ? 'visible' : 'hidden'
-      canvas.current!.style.visibility = opening || closing ? 'hidden' : 'visible'
+      // With nothing ready to show, whatever is up stays up.
+      if (opening || closing || hasFilm) {
+        openImg.current!.style.visibility = opening ? 'visible' : 'hidden'
+        closeImg.current!.style.visibility = closing ? 'visible' : 'hidden'
+        canvas.current!.style.visibility = opening || closing ? 'hidden' : 'visible'
+      }
       show(openPart, 1 - smooth(0.03, 0.11, x), -24 * smooth(0.02, 0.12, x))
       show(edgePart, smooth(0.2, 0.27, x) * (1 - smooth(0.4, 0.46, x)), 18 * (1 - smooth(0.2, 0.28, x)) - 18 * smooth(0.4, 0.46, x))
       show(foldPart, smooth(0.5, 0.56, x) * (1 - smooth(0.62, 0.67, x)), 18 * (1 - smooth(0.5, 0.57, x)) - 18 * smooth(0.62, 0.67, x))
@@ -195,13 +198,24 @@ function StageFilm({ onAdded, active }: Props) {
   useEffect(() => {
     wake.current()
     const c = canvas.current!
+    if (!isFilmed(finish.id)) {
+      // The last film frame covers until this finish's own picture has arrived.
+      const img = closeImg.current!
+      const drop = () => {
+        delete c.dataset.ready
+        wake.current()
+      }
+      if (usable(img)) drop()
+      else img.addEventListener('load', drop, { once: true })
+      return () => img.removeEventListener('load', drop)
+    }
     let stopped = false
     let made: Reel | null = null
     const begin = () => {
       if (stopped) return
       const start = Math.round(clamp01(p.current / FILM_END) * (film[cut].frames - 1))
       made = new Reel(c, cut, finish.id, start, () => {
-        c.dataset.ready = '1'
+        c.dataset.ready = finish.id
         setPainted(true)
         wake.current()
       })
@@ -290,9 +304,8 @@ function StageStills({ onAdded, active }: Props) {
       removeEventListener('resize', update)
     }
   }, [active])
-  const { width, height, frames, hold } = film[cut]
-  const reveal = Math.round(((0.6 / FILM_END) * (frames - 1)) / 2) * 2
-  const holdFrame = Math.round(hold / 2) * 2
+  const { width, height } = film[cut]
+  const { edge, fold } = stillFrames[cut]
   return (
     <section className="stills" data-cut={cut} aria-label={hero.name}>
       <div ref={dark} className="stills-dark">
@@ -303,11 +316,11 @@ function StageStills({ onAdded, active }: Props) {
           </div>
         </div>
         <div className="still-panel">
-          <img width={width} height={height} src={filmFrame(cut, finish.id, holdFrame)} alt={altText(hero, finish, 'detail')} />
+          <img width={width} height={height} src={filmFrame(cut, finish.id, edge)} alt={altText(hero, finish, 'detail')} />
           <p className="still-copy display-2">Follow the edge.</p>
         </div>
         <div className="still-panel">
-          <img width={width} height={height} src={filmFrame(cut, finish.id, reveal)} alt={altText(hero, finish, 'alt')} />
+          <img width={width} height={height} src={filmFrame(cut, finish.id, fold)} alt={altText(hero, finish, 'alt')} />
           <p className="still-copy display-2">Four cards. One fold.</p>
         </div>
       </div>

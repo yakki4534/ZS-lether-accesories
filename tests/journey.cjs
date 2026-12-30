@@ -112,13 +112,13 @@ const groups = {
   async stage(b) {
     for (const [name, opt] of BOTH) {
       const p = await open(b, opt)
-      await p.waitForFunction(() => document.querySelector('.film canvas').dataset.ready === '1')
+      await p.waitForFunction(() => document.querySelector('.film canvas').dataset.ready === 'cognac')
       const state = () => p.evaluate(() => {
         const vis = (e) => getComputedStyle(e).visibility === 'visible'
         const [open, close] = document.querySelectorAll('.film img'); const c = document.querySelector('.film canvas')
         const o = (s) => +getComputedStyle(document.querySelector(s)).opacity
         const L = document.querySelectorAll('.part-line')
-        return { picture: vis(c) || (vis(open) && open.naturalWidth > 0) || (vis(close) && close.naturalWidth > 0), text: [o('.part-open'), +getComputedStyle(L[0]).opacity, +getComputedStyle(L[1]).opacity, o('.stage .buy-foot')] }
+        return { shows: vis(c) ? c.dataset.ready : (vis(open) ? open : close).currentSrc, picture: vis(c) || (vis(open) && open.naturalWidth > 0) || (vis(close) && close.naturalWidth > 0), text: [o('.part-open'), +getComputedStyle(L[0]).opacity, +getComputedStyle(L[1]).opacity, o('.stage .buy-foot')] }
       })
       let blank = 0, overlap = 0, n = 0
       // slow forward, flick to the end, hard reverse, jitter
@@ -132,7 +132,10 @@ const groups = {
       await stageTo(p, 1); await p.waitForTimeout(500)
       await p.locator('.stage .swatch', { hasText: 'Espresso' }).click()
       await p.waitForFunction(() => document.querySelectorAll('.film img')[1].currentSrc.includes('espresso') && document.querySelectorAll('.film img')[1].complete)
-      await stageTo(p, 0.4); await p.waitForTimeout(400); await stageTo(p, 1); await p.waitForTimeout(500)
+      await p.waitForTimeout(300)
+      const wrong = []
+      for (const x of [0.75, 0.4, 0.15, 0, 0.5, 1]) { await stageTo(p, x); await p.waitForTimeout(350); const s = await state(); if (!s.picture || !s.shows.includes('espresso')) wrong.push(`${x}: ${s.shows}`) }
+      eq('stage', `${name}: every view is of the chosen finish`, wrong, [])
       eq('stage', `${name}: finish holds after scrolling back`, await p.evaluate(() => document.querySelector('.stage .swatch input:checked').value), 'espresso')
       await p.locator('.stage .buy-actions .btn').click(); await p.waitForSelector('.bag[open]')
       eq('stage', `${name}: adds the chosen finish`, await lines(p), ['Fold Cardholder|Espresso|1|£49'])
