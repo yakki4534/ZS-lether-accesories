@@ -68,7 +68,7 @@ def over(im, bg):
     return b.convert("RGB")
 
 
-def falloff(im, amount):
+def falloff(im, amount, black=False):
     """The studio light dies away towards the lower right, as a single low window would."""
     if amount <= 0:
         return im
@@ -77,5 +77,15 @@ def falloff(im, amount):
     t = np.clip((x / w + .30 * y / h - .42) / .72, 0, 1)
     k = 1 - amount * (t * t * (3 - 2 * t))
     out = im.copy()
-    out[..., :3] *= k[..., None] * (1 - np.array([0, .05, .24], np.float32) * amount)   # keep highlights golden, not pink
+    gold = (1 - np.array([0, .05, .24], np.float32) * amount)                           # keep highlights golden, not pink
+    if black:                                                                           # warm light turns black leather olive
+        rgb = out[..., :3]
+        lum = rgb.max(-1, keepdims=True)
+        sat = 1 - rgb.min(-1, keepdims=True) / np.maximum(lum, 1e-4)
+        leather = np.clip((.62 - lum) / .20, 0, 1) * np.clip((.62 - sat) / .15, 0, 1) * min(1, amount * 2.5)   # not thread, edge or card
+        mean = rgb @ np.array([.3, .59, .11], np.float32)
+        neutral = mean[..., None] * np.array([1.04, 1.0, .95], np.float32)
+        out[..., :3] = (rgb * gold) * (1 - leather) + (rgb * .15 + neutral * .85) * leather
+        gold = 1
+    out[..., :3] *= k[..., None] * gold
     return out

@@ -17,9 +17,9 @@ def save(im, path, q=80, size=None):
 def job(a):
     kind, src, dst, x = a
     if kind == "film":
-        cut, i = x
+        cut, i, fin = x
         p = .9 * i / (COUNT[cut] - 1)
-        save(falloff(clean(load(src), ss(.56, .78, p)), .50 * (1 - ss(.55, .78, p))), dst, 76)
+        save(falloff(clean(load(src), ss(.56, .78, p)), .50 * (1 - ss(.55, .78, p)), fin == "black"), dst, 76)
     elif kind == "still":
         im = clean(load(src), vignette=True)
         save(im, dst + "-1100.webp", 82, (1100, 1100)); save(im, dst + "-560.webp", 80, (560, 560))
@@ -34,10 +34,10 @@ def jobs(src, out):
     J = []
     for f in sorted(glob.glob(f"{src}/film/*.png")):
         cut, fin, i = re.match(r"(\w+)_(\w+)_(\d+)\.png", os.path.basename(f)).groups()
-        J.append(("film", f, f"{out}/film/{cut}/{fin}/{i}.webp", (cut, int(i))))
+        J.append(("film", f, f"{out}/film/{cut}/{fin}/{i}.webp", (cut, int(i), fin)))
     for f in sorted(glob.glob(f"{src}/hires/*.png")):
         cut, fin, i = re.match(r"(\w+)_(\w+)_(\d+)\.png", os.path.basename(f)).groups()
-        J.append(("film", f, f"{out}/film/{cut}/{fin}-{'open' if int(i) == 0 else 'close'}.webp", (cut, int(i))))
+        J.append(("film", f, f"{out}/film/{cut}/{fin}-{'open' if int(i) == 0 else 'close'}.webp", (cut, int(i), fin)))
     for f in sorted(glob.glob(f"{src}/stills/*.png")):
         pid, fin, shot = os.path.basename(f)[:-4].rsplit("_", 2)
         if pid == "reversible-belt":
