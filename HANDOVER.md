@@ -25,6 +25,8 @@ supplier price or supplier photograph on the site.
   model, three pictures in each colour, sizes where they matter, and matching pieces.
 - **About Us and Contact Us** (`src/data/about.ts`, `src/data/contact.ts`). The story is fictional and says so. The form
   checks its fields and confirms, but sends and stores nothing.
+- **Move the light** (`src/components/Grain.tsx`): three leathers in close-up, each shot under four lights that follow the pointer or finger.
+- **The film loads as one file** (`studio/pack.py`, `src/lib/film.ts`) in place of up to 64 requests.
 - **Phone menu, grouped footer, links to each group** (`#wallets`, `#belts`, `#bags`, `#travel`).
 
 ## Checks

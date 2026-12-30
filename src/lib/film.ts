@@ -1,4 +1,4 @@
-import { film, filmFrame, filmStep, type Cut } from '../data/media'
+import { film, filmPack, type Cut } from '../data/media'
 
 export const FILM_END = 0.9 // the picture is at rest from here on
 
@@ -54,8 +54,8 @@ export function frameTransform(p: number, box: { fit: number; lift: number }): s
 const AHEAD = 7
 
 /**
- * Loads a sequence coarse-to-fine, so scrubbing works after the first few
- * frames arrive and sharpens as the rest follow. Frames near the playhead are
+ * Streams a film from its pack (studio/pack.py), coarse frames first, so scrubbing works after the first few
+ * arrive and sharpens as the rest follow. If the pack cannot be had, the stage keeps its opening and closing pictures. Frames near the playhead are
  * held ready to draw, so painting one costs a copy and never a decode.
  */
 export class Reel {
@@ -63,19 +63,17 @@ export class Reel {
   private readonly ready = new Map<number, ImageBitmap>()
   private readonly decoding = new Set<number>()
   private readonly ctx: CanvasRenderingContext2D | null
-  private readonly queue: number[]
+  private readonly request = new AbortController()
   private readonly last: number
   private shown = -1
   private wanted = 0
   private heading = 1
   private alive = true
   private readonly cut: Cut
-  private readonly finish: string
   private readonly onFirstPaint: () => void
 
   constructor(canvas: HTMLCanvasElement, cut: Cut, finish: string, start: number, onFirstPaint: () => void) {
     this.cut = cut
-    this.finish = finish
     this.onFirstPaint = onFirstPaint
     const { width, height, frames } = film[cut]
     if (canvas.width !== width || canvas.height !== height) {
@@ -87,32 +85,57 @@ export class Reel {
     this.ctx = canvas.getContext('2d')
     this.last = frames - 1
     this.wanted = start
-    const step = filmStep(finish)
-    const seen = new Set<number>()
-    for (const s of [16, 8, 4, 2, 1].filter((x) => x >= step)) {
-      for (let i = 0; i < frames; i += s) seen.add(i)
-      seen.add(this.last)
-    }
-    this.queue = [...seen]
-    for (let k = 0; k < 5; k++) void this.next()
+    this.load(filmPack(cut, finish)).catch(() => {})
   }
 
-  private async next(): Promise<void> {
-    while (this.alive && this.queue.length) {
-      const i = this.queue.shift()!
-      const img = new Image()
-      img.decoding = 'async'
-      img.src = filmFrame(this.cut, this.finish, i)
-      try {
-        await img.decode()
-      } catch {
-        continue // a missing frame is skipped; its neighbours cover for it
+  private async load(url: string): Promise<void> {
+    const res = await fetch(url, { signal: this.request.signal })
+    if (!res.ok || !res.body) return
+    const reader = res.body.getReader()
+    let bytes = new Uint8Array(1 << 16)
+    let size = 0
+    /** Reads on until `n` bytes are in hand. */
+    const upTo = async (n: number): Promise<boolean> => {
+      while (size < n) {
+        const { done, value } = await reader.read()
+        if (done) return false
+        if (size + value.length > bytes.length) {
+          const more = new Uint8Array(Math.max(bytes.length * 2, size + value.length))
+          more.set(bytes.subarray(0, size))
+          bytes = more
+        }
+        bytes.set(value, size)
+        size += value.length
       }
-      if (!this.alive) return
-      this.images.set(i, img)
-      if (this.shown < 0 || Math.abs(i - this.wanted) < Math.abs(this.shown - this.wanted)) this.draw(this.wanted)
-      else this.prepare()
+      return true
     }
+    const word = (i: number) => new DataView(bytes.buffer).getUint32(i * 4, true)
+    if (!(await upTo(4))) return
+    const count = word(0)
+    if (count > this.last + 1 || !(await upTo(4 + count * 8))) return // not a film
+    const list = Array.from({ length: count }, (_, k) => [word(1 + k * 2), word(2 + k * 2)] as const)
+    let at = 4 + count * 8
+    for (const [i, length] of list) {
+      if (!(await upTo(at + length))) return
+      await this.add(i, new Blob([bytes.slice(at, at + length)], { type: 'image/webp' }))
+      if (!this.alive) return
+      at += length
+    }
+  }
+
+  private async add(i: number, picture: Blob): Promise<void> {
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = URL.createObjectURL(picture)
+    try {
+      await img.decode()
+    } catch {
+      return URL.revokeObjectURL(img.src) // a damaged frame is skipped; its neighbours cover for it
+    }
+    if (!this.alive) return URL.revokeObjectURL(img.src)
+    this.images.set(i, img)
+    if (this.shown < 0 || Math.abs(i - this.wanted) < Math.abs(this.shown - this.wanted)) this.draw(this.wanted)
+    else this.prepare()
   }
 
   private nearest(target: number): number {
@@ -170,6 +193,8 @@ export class Reel {
 
   stop(): void {
     this.alive = false
+    this.request.abort()
+    for (const img of this.images.values()) URL.revokeObjectURL(img.src)
     this.images.clear()
     for (const bitmap of this.ready.values()) bitmap.close()
     this.ready.clear()

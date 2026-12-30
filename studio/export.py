@@ -3,7 +3,7 @@ import glob, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
 from develop import *
 
-COUNT = {"wide": 80, "tall": 68}
+COUNT = {"wide": 80, "tall": 68}   # frames in the film being exported
 
 
 def save(im, path, q=80, size=None, alpha=85):

@@ -6,7 +6,6 @@ import { Collection } from './components/Collection'
 import { Contact } from './components/Contact'
 import { Footer } from './components/Footer'
 import { Grain } from './components/Grain'
-import { grainReady } from './data/media'
 import { Header } from './components/Header'
 import { Product } from './components/Product'
 import { Stage } from './components/Stage'
@@ -47,7 +46,7 @@ export function App() {
       <main hidden={!home} id="top">
         <Stage onAdded={openBag} active={home} />
         <Collection />
-        {grainReady && <Grain active={home} />}
+        <Grain active={home} />
         <Travel />
       </main>
       {route.page === 'product' && (

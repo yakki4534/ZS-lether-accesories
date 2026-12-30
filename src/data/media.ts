@@ -18,8 +18,8 @@ const FILMED: readonly string[] = ['cognac', 'espresso', 'black']
 export const isFilmed = (finish: string) => FILMED.includes(finish)
 /** The two frames that stand for the film when nothing may move. Shot for every finish. */
 export const stillFrames = { wide: { edge: 22, fold: 42 }, tall: { edge: 18, fold: 34 } } as const
-/** The opening finish is shot at full density; the others at every second frame. */
-export const filmStep = (finish: string) => (finish === 'cognac' ? 1 : 2)
+/** A whole film in one file, made by studio/pack.py. */
+export const filmPack = (cut: Cut, finish: string) => `./media/film/${cut}-${finish}.bin`
 export const filmFrame = (cut: Cut, finish: string, i: number) => `./media/film/${cut}/${finish}/${String(i).padStart(3, '0')}.webp`
 export const filmRest = (cut: Cut, finish: string, which: 'open' | 'close') => `./media/film/${cut}/${finish}-${which}.webp`
 export const travelScene = (cut: Cut) => `./media/travel-${cut}.webp`
@@ -33,6 +33,3 @@ export const grains: readonly { id: GrainId; name: string; line: string }[] = [
   { id: 'croc', name: 'Crocodile pressed', line: 'A crocodile pattern pressed into leather, broad through the middle and small at the sides.' },
 ]
 export const grainLight = (grain: GrainId, cut: Cut, light: number) => `./media/grain/${grain}-${cut}-${light}.webp`
-
-/** The close-up section appears once its pictures are in public/media/grain. */
-export const grainReady: boolean = false
