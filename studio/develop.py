@@ -1,0 +1,79 @@
+"""Darkroom: cleans Cycles output and writes web images.
+ - alpha noise in out-of-focus edges is smoothed, crisp edges are left alone
+ - catcher shadows are warmed, and faded where the set is still dark"""
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+INK, IVORY = (0x15, 0x14, 0x12), (0xF6, 0xF3, 0xED)
+STOPS = [(0, INK), (.34, (0x3a, 0x28, 0x1f)), (.68, (0xb9, 0x9c, 0x7c)), (1, IVORY)]   # studio -> leather -> daylight
+
+
+def ss(a, b, x):
+    t = min(1, max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def ground(p):
+    """Page colour behind the film at stage position p."""
+    d = ss(.55, .78, p)
+    for (a, ca), (b, cb) in zip(STOPS, STOPS[1:]):
+        if d <= b:
+            t = (d - a) / (b - a)
+            return tuple(round(x + (y - x) * t) for x, y in zip(ca, cb))
+    return IVORY
+
+
+def load(path):
+    return np.asarray(Image.open(path).convert("RGBA")).astype(np.float32) / 255
+
+
+def clean(im, shadow=1.0, tint=(0x3a, 0x26, 0x1a), strength=.80, vignette=False):
+    a = im[..., 3:4]
+    pm = np.concatenate([im[..., :3] * a, a], -1)
+    g = ndi.gaussian_filter(pm, (2.6, 2.6, 0))
+    gy, gx = np.gradient(ndi.gaussian_filter(a[..., 0], 2.0))
+    crisp = ndi.binary_dilation(np.hypot(gx, gy) > .105, iterations=9)   # keep well clear of sharp outlines
+    soft = ~crisp & (g[..., 3] > .012) & (g[..., 3] < .988)
+    w = ndi.gaussian_filter(soft.astype(np.float32), 1.2)[..., None]
+    pm = pm * (1 - w) + g * w
+    a = pm[..., 3:4]
+    rgb = pm[..., :3] / np.maximum(a, 1e-4)
+    lum = rgb.max(-1, keepdims=True)
+    sh = np.clip(1 - lum / .10, 0, 1) * (a < .975)                # catcher shadow: black and not solid
+    t = np.array(tint, np.float32) / 255
+    rgb = rgb * (1 - sh) + np.maximum(rgb, t) * sh
+    k = shadow * strength
+    if vignette:                                                   # shadows must die before the frame does
+        h, wd = a.shape[:2]
+        y, x = np.mgrid[0:h, 0:wd]
+        e = np.minimum(np.minimum(x, wd - 1 - x) / wd, np.minimum(y, h - 1 - y) / h)
+        f = np.clip(e / .22, 0, 1)[..., None]
+        k = k * f * f * (3 - 2 * f)
+    a2 = np.where(sh > 0, a * (1 - sh * (1 - k)), a)
+    a2 = np.where(sh > .5, np.maximum(a2 - .030, 0) / .970, a2)        # let the wide ambient veil go, keep the contact shadow
+    a2 = np.where(a2 < .008, 0, a2)
+    return np.concatenate([np.clip(rgb, 0, 1), np.clip(a2, 0, 1)], -1)
+
+
+def pil(im):
+    return Image.fromarray((im * 255 + .5).astype(np.uint8), "RGBA")
+
+
+def over(im, bg):
+    b = Image.new("RGBA", (im.shape[1], im.shape[0]), tuple(bg) + (255,))
+    b.alpha_composite(pil(im))
+    return b.convert("RGB")
+
+
+def falloff(im, amount):
+    """The studio light dies away towards the lower right, as a single low window would."""
+    if amount <= 0:
+        return im
+    h, w = im.shape[:2]
+    y, x = np.mgrid[0:h, 0:w]
+    t = np.clip((x / w + .30 * y / h - .42) / .72, 0, 1)
+    k = 1 - amount * (t * t * (3 - 2 * t))
+    out = im.copy()
+    out[..., :3] *= k[..., None] * (1 - np.array([0, .05, .24], np.float32) * amount)   # keep highlights golden, not pink
+    return out

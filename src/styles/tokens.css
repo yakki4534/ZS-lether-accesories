@@ -1,0 +1,56 @@
+@font-face {
+  font-family: 'Marcellus';
+  src: url('../fonts/marcellus.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Commissioner';
+  src: url('../fonts/commissioner.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  /* colour */
+  --ink: #151412;
+  --ivory: #f6f3ed;
+  --sand: #e9e1d4;
+  --espresso: #36251f;
+  --saddle: #925533;
+  --brass: #af9061; /* lines and the mark only, never text */
+  --text: var(--espresso);
+  --text-strong: var(--ink);
+  --text-quiet: #6a5a50;
+  --on-dark: #f6f3ed;
+  --on-dark-quiet: #b8ada0;
+  --rule: #d9cfc1;
+  --alert: #8f2f1c;
+
+  /* type */
+  --serif: 'Marcellus', 'Optima', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: 'Commissioner', 'Gill Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --d1: clamp(3.1rem, 6.5vw, 7rem);
+  --d2: clamp(2.35rem, 4.3vw, 4.5rem);
+  --d3: clamp(1.6rem, 2.3vw, 2.25rem);
+  --d4: 1.3rem;
+
+  /* space: 8px rhythm */
+  --s1: 0.5rem;
+  --s2: 1rem;
+  --s3: 1.5rem;
+  --s4: 2rem;
+  --s5: 3rem;
+  --s6: 4rem;
+  --s7: 6rem;
+  --s8: 8rem;
+  --gutter: clamp(1.25rem, 4.6vw, 5rem);
+  --gl: max(var(--gutter), env(safe-area-inset-left, 0px));
+  --gr: max(var(--gutter), env(safe-area-inset-right, 0px));
+  --header: 3.75rem;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (min-width: 1000px) {
+  :root {
+    --header: 5rem;
+  }
+}
