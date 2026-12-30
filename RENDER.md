@@ -56,7 +56,7 @@ Creating the site by hand like this does not read the response headers from
 | `./dist` | `render.yaml` | Where `npm run build` puts the finished site. |
 | Rewrite `/*` to `/index.html` | `render.yaml` | Page addresses use `#`, so refreshing always works. This only catches mistyped paths. |
 | `X-Robots-Tag: noindex` | `render.yaml`, and a line in `index.html` | Keeps the preview out of search results. Remove both at launch. |
-| Content security policy | `render.yaml` | The browser itself blocks the page from sending anything anywhere. |
+| Content security policy | `render.yaml` | The browser itself blocks the page from contacting any other site. It may only load its own files. |
 | One-day picture cache | `render.yaml` | Return visits are quick. A replaced picture can take up to a day to appear for someone who has already visited. |
 
 ## Checking the build before you deploy

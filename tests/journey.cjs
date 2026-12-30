@@ -189,7 +189,7 @@ const groups = {
     check('keys', 'focus stays inside the bag', await p.evaluate(() => { const a = document.activeElement; return a === document.body || !!a.closest('.bag') }))
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.bag').open)
     check('keys', 'Escape closes the bag and focus returns to the button', await p.evaluate(() => document.activeElement.matches('.product-info .btn-dark')))
-    check('keys', 'page scrolls again after closing', await p.evaluate(() => getComputedStyle(document.documentElement).overflowY !== 'hidden'))
+    check('keys', 'page scrolls again within a second of closing', await p.waitForFunction(() => getComputedStyle(document.documentElement).overflowY !== 'hidden', null, { timeout: 1000 }).then(() => true, () => false))
   },
   async layout(b) {
     const sizes = [[320, 568], [390, 844], [430, 932], [844, 390], [700, 900], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]]

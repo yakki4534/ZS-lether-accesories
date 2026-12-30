@@ -18,14 +18,12 @@ supplier price or supplier photograph on the site.
   time, so 60 and 120 Hz screens move alike.
 - **Collection** (`src/components/Collection.tsx`): four groups, a colour filter, pictures that dissolve
   between colours (`Photo.tsx`), and a close-look zoom on product pages.
-- **Move the light** (`src/components/Grain.tsx`, `studio/grain.py`): a leather close-up whose light follows the scroll or finger.
 - **Render files**: `render.yaml`, `.node-version`, `RENDER.md`, and `tests/serve.mjs`, which serves the build with Render's headers.
-
 - **Thirteen new pieces** (`studio/goods_*.py`, `src/data/catalogue.ts`), so the shop has 21. Every piece has its own
   model, three pictures in each colour, sizes where they matter, and matching pieces.
 - **About Us and Contact Us** (`src/data/about.ts`, `src/data/contact.ts`). The story is fictional and says so. The form
   checks its fields and confirms, but sends and stores nothing.
-- **Move the light** (`src/components/Grain.tsx`): three leathers in close-up, each shot under four lights that follow the pointer or finger.
+- **Move the light** (`src/components/Grain.tsx`, `studio/grain.py`): three leathers in close-up, each shot under four lights that follow the pointer or finger.
 - **The film loads as one file** (`studio/pack.py`, `src/lib/film.ts`) in place of up to 64 requests.
 - **Phone menu, grouped footer, links to each group** (`#wallets`, `#belts`, `#bags`, `#travel`).
 
