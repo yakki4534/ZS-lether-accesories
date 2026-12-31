@@ -227,7 +227,9 @@ const groups = {
       for (const x of [0.15, 0.3, 0.45, 0.6, 0.75]) { await stageTo(p, x); await p.waitForTimeout(500); slid = Math.max(slid, await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) }
       eq('layout', `${w}x${h}: the page never slides sideways during the film`, slid, 0)
       // Where the film settles, the words stand clear of the piece and of the header. PIECE.foot in src/lib/film.ts.
-      await stageTo(p, 1); await p.waitForTimeout(2600)
+      await stageTo(p, 1)
+      // Read once nothing has moved for half a second, however slow the machine is.
+      await p.waitForFunction(() => { const at = ['.film', '.intro-rule'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top)).join() + getComputedStyle(document.querySelector('.intro-words')).opacity; if (at !== window.__at) { window.__at = at; window.__since = performance.now() } return +getComputedStyle(document.querySelector('.intro-words')).opacity > 0.99 && performance.now() - window.__since > 500 }, null, { timeout: 12000 })
       const clear = await p.evaluate(() => { const f = document.querySelector('.film').getBoundingClientRect(), r = document.querySelector('.intro-rule').getBoundingClientRect(), e = document.querySelector('.intro-ways').getBoundingClientRect(), head = document.querySelector('.header').offsetHeight; return { under: innerWidth / innerHeight >= 0.95 ? 1 : Math.round(r.top - f.top - f.height * 0.497), header: Math.round(r.top - head), foot: Math.round(innerHeight - e.bottom) } })
       check('layout', `${w}x${h}: the introduction is clear of the piece, the header and the edge`, clear.under >= 0 && clear.header >= 0 && clear.foot >= 0, JSON.stringify(clear))
       for (const at of ['', 'bags', 'watch-straps', 'everything', 'fold-cardholder', 'reversible-belt', 'embossed-duffle', 'checkout']) {

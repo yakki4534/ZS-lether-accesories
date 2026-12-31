@@ -69,7 +69,7 @@ const LUGS = { label: 'Lug width', unit: 'mm', options: ['18', '20', '22'], hint
 export const categories: readonly { id: CategoryId; name: string; line: string; cover: { product: string; finish: string } }[] = [
   { id: 'wallets', name: 'Wallets', line: 'For cards, notes and the coins you still carry.', cover: { product: 'classic-bifold', finish: 'espresso' } },
   { id: 'card-holders', name: 'Card holders', line: 'For the days when a few cards will do.', cover: { product: 'stud-card-case', finish: 'forest' } },
-  { id: 'belts', name: 'Belts', line: 'For a suit, for jeans, and one that turns over for both.', cover: { product: 'casual-belt', finish: 'tan' } },
+  { id: 'belts', name: 'Belts', line: 'For a suit, for jeans, and one that turns over for both.', cover: { product: 'casual-belt', finish: 'chestnut' } },
   { id: 'watch-straps', name: 'Watch straps', line: 'A change of leather for the watch you already wear.', cover: { product: 'contrast-strap', finish: 'navy' } },
   { id: 'bags', name: 'Bags', line: 'For the desk, the train and two nights away.', cover: { product: 'weekender', finish: 'cognac' } },
   { id: 'travel', name: 'Travel pieces', line: 'For keys, cables, passports and the bathroom shelf.', cover: { product: 'zip-pouch', finish: 'oxblood' } },
@@ -305,7 +305,7 @@ export const products: readonly Product[] = [
       { label: 'Waist sizes', value: '30 to 40 in' },
     ],
     outline: { shape: 'strap', width: 220, height: 38, radius: 5 },
-    finishes: [TAN, CHESTNUT, BLACK],
+    finishes: [CHESTNUT, TAN, BLACK],
     sizes: WAIST,
     shots: {
       main: { label: 'Coiled', alt: '{finish} Casual Belt coiled on its edge, brass-toned roller buckle at the front' },
