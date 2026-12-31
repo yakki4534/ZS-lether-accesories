@@ -1,5 +1,6 @@
 """Follow the Edge: the scroll film. One continuous camera move, two cuts.
-python film.py CUT FINISH OUT W H SPP [all | half | frame list]"""
+python film.py CUT FINISH OUT W H SPP [all | half | frame list]
+A frame written p0.51234 is taken at that film position, for reel.py."""
 import os, sys, time, json
 from scipy.interpolate import PchipInterpolator
 from shots import *
@@ -80,12 +81,14 @@ if __name__ == "__main__":
     n = FRAMES[cut]
     sel = sys.argv[7] if len(sys.argv) > 7 else "all"
     step = {"all": 1, "half": 2, "coarse": 8}.get(sel)
-    idx = sorted({*range(0, n, step), n - 1}) if step else [int(i) for i in sel.split(",")]
-    idx.sort(key=lambda i: (next((k for k, s in enumerate((16, 8, 4, 2)) if i % s == 0), 9), i))   # coarse first, so a part-finished film is usable
+    idx = sorted({*range(0, n, step), n - 1}) if step else [i if i[0] == "p" else int(i) for i in sel.split(",")]
+    if step:
+        idx.sort(key=lambda i: (next((k for k, s in enumerate((16, 8, 4, 2)) if i % s == 0), 9), i))   # coarse first, so a part-finished film is usable
     at = positions(cut)
     F = Film(cut, finish)
     for i in idx:
-        path = f"{out}/{cut}_{finish}_{i:03d}.png"
+        own = isinstance(i, str)
+        path = f"{out}/{cut}_{finish}_{i if own else format(i, '03d')}.png"
         if os.path.exists(path) and "--force" not in sys.argv:
             continue
-        t = time.time(); F.set(float(at[i])); render(path, w, h, spp); print("RENDER", cut, finish, i, round(time.time() - t, 1), flush=True)
+        t = time.time(); F.set(float(i[1:] if own else at[i])); render(path, w, h, spp); print("RENDER", cut, finish, i, round(time.time() - t, 1), flush=True)

@@ -87,6 +87,11 @@ python scenes.py travel_wide out/scene/wide.png 1800 1012 24
 python export.py out ../public/media                # clean up and convert
 python pace.py                                      # measure the camera path; sets how scrolling is paced
 python pack.py FRAMES_DIR ../public/media           # join each film into one file, with its two still frames
+
+# the opening film as an Instagram Reel (needs ffmpeg and opencv-python-headless, and the built site running for the words)
+node reel_words.cjs http://127.0.0.1:4173/ WORDS_DIR
+python film.py tall cognac FRAMES 750 1334 12 $(python reel.py card)   # the dropping card's own frames
+python reel.py FRAMES WORDS_DIR reel.mp4
 ```
 
 ## Fonts
