@@ -36,6 +36,9 @@ export function Footer({ onBag }: { onBag: () => void }) {
               <a href="#collection">The collection</a>
             </li>
             <li>
+              <a href="#everything">Every piece</a>
+            </li>
+            <li>
               <a href="#about">About us</a>
             </li>
             <li>
@@ -52,7 +55,7 @@ export function Footer({ onBag }: { onBag: () => void }) {
           </ul>
         </section>
       </nav>
-      <p className="footer-note">ZS Leather Accessories. This is a preview: products, prices and pictures are samples, and nothing here can be bought yet.</p>
+      <p className="footer-note">ZS Leather Accessories. This is a preview: products, prices, pictures and our story are samples, and nothing here can be bought yet.</p>
     </footer>
   )
 }

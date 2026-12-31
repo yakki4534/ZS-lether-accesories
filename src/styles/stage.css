@@ -5,6 +5,7 @@
   height: calc(100vh + var(--run));
   height: calc(100svh + var(--run));
   background: var(--ink);
+  overflow-x: clip; /* the film is wider than some screens; clip, unlike hidden, leaves the pinning alone */
 }
 @media (max-width: 760px) {
   .stage {
@@ -88,12 +89,12 @@
   gap: 0.5rem 1.75rem;
   margin-top: 1.5rem;
 }
-.part-buy {
+.part-intro {
   pointer-events: none;
 }
-/* The thread draws itself along the foot of the stage as you scroll, then becomes the rule above the finishes. */
+/* The thread draws itself along the foot of the stage as you scroll, then becomes the rule above the introduction. */
 .thread,
-.buy-rule {
+.intro-rule {
   display: block;
   height: 1px;
   background: var(--brass);
@@ -106,35 +107,27 @@
   right: var(--gr);
   bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
-.buy-rule {
-  margin-bottom: 1.25rem;
+.intro-rule {
+  margin-bottom: 1.1rem;
 }
-.stills .buy-rule {
-  transform: none;
-}
-.buy-foot {
-  margin-top: 1.15rem;
-}
-.buy-name {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  font: 400 var(--d3) / 1.15 var(--serif);
+.intro-title {
+  margin: 0;
+  font: 400 clamp(1.8rem, 2.9vw, 3rem) / 1.12 var(--serif);
   color: var(--text-strong);
 }
-.buy-name .num {
-  font: 400 0.86em/1.15 var(--sans);
+.intro-words p {
+  margin-top: 0.6rem;
+  line-height: 1.5;
 }
-.buy-actions {
+.intro-ways {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.75rem;
   margin-top: 1rem;
 }
-.stage .buy-swatches,
-.stage .buy-foot {
+.stage .intro-words,
+.stage .intro-ways {
   opacity: 0;
 }
 @media (max-height: 600px) and (max-width: 760px) {
@@ -144,11 +137,29 @@
   .opening-actions {
     margin-top: 1rem;
   }
-  .buy-foot .muted {
-    display: none;
+  .intro-rule {
+    margin-bottom: 0.8rem;
   }
-  .buy-rule {
-    margin-bottom: 0.9rem;
+  .intro-title {
+    font-size: 1.55rem;
+  }
+  .intro-words p {
+    margin-top: 0.4rem;
+    font-size: 0.9375rem;
+    line-height: 1.42;
+  }
+  .intro-ways {
+    margin-top: 0.8rem;
+  }
+}
+
+@media (max-width: 374px) {
+  .intro-ways {
+    gap: 0.5rem 0.9rem;
+    font-size: 0.9375rem;
+  }
+  .intro-ways .btn {
+    padding-inline: 1rem;
   }
 }
 
@@ -167,19 +178,19 @@
     align-items: flex-start;
     margin-top: clamp(1rem, 4svh, 2.5rem);
   }
-  .part-buy {
+  .part-intro {
     left: 62vw;
     width: min(calc(38vw - var(--gr)), 28rem);
     bottom: clamp(1.25rem, 19svh, 14rem);
   }
-  .buy-rule {
+  .intro-rule {
     margin-bottom: 2rem;
   }
-  .buy-foot {
-    margin-top: 2rem;
+  .intro-words p {
+    margin-top: 1rem;
   }
-  .buy-actions {
-    margin-top: 1.5rem;
+  .intro-ways {
+    margin-top: 1.75rem;
   }
 }
 @media (min-aspect-ratio: 95/100) and (max-height: 560px) {
@@ -193,17 +204,24 @@
   .btn {
     min-height: 2.75rem;
   }
-  .buy-rule {
+  .intro-rule {
     margin-bottom: 0.75rem;
   }
-  .buy-foot {
-    margin-top: 0.75rem;
+  .intro-title {
+    font-size: 1.5rem;
   }
-  .buy-foot .muted {
-    display: none;
+  .intro-words p {
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
   }
-  .buy-actions {
-    margin-top: 0.5rem;
+  .intro-ways {
+    gap: 0.5rem 0.9rem;
+    margin-top: 0.6rem;
+    font-size: 0.9375rem;
+  }
+  .intro-ways .btn {
+    padding-inline: 1rem;
   }
 }
 /* tablets held upright: the tall cut, with room for larger words */
@@ -211,7 +229,7 @@
   .part {
     bottom: 5svh;
   }
-  .part-buy {
+  .part-intro {
     right: auto;
     width: 32rem;
   }

@@ -55,6 +55,12 @@ export interface Passage {
   text: readonly string[]
 }
 
+/** The few words the opening film settles on. Preview copy, like the story below. */
+export const intro = {
+  title: 'It starts at the edge.',
+  text: 'We are an independent British retailer of wallets, belts, bags and the small pieces in between. We look closely at how each is finished, and keep only what we would carry ourselves.',
+}
+
 export const about = {
   notice: 'Preview copy. This story is a placeholder, written to show how the page will read.',
   /** Two lines, broken where they should break. */

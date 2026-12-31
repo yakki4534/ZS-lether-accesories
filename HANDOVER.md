@@ -18,10 +18,13 @@ supplier price or supplier photograph on the site.
   sprung playhead follows it, and frames are carried to the exact camera position between shots. Easing runs on
   elapsed time, so 60 and 120 Hz screens move alike.
 - **Memory on phones**: only the eight or so frames around the playhead are held decoded, none while the film is out of
-  sight. Touch screens change page with one flying picture (`src/lib/transition.ts`) instead of page-sized snapshots.
+  sight. Pages change with one flying picture (`src/lib/transition.ts`) instead of page-sized snapshots.
   `node tests/journey.cjs light` counts what is held.
-- **Collection** (`src/components/Collection.tsx`): four groups, a colour filter, pictures that dissolve
-  between colours (`Photo.tsx`), and a close-look zoom on product pages.
+- **Collection** (`src/components/Collection.tsx`): six boxes on the homepage, one for each kind of piece. Each opens a page
+  of its own (`Shop.tsx`, `#wallets`, `#belts` and so on; `#everything` has all of them) with a colour filter. Groups, their
+  lines and the picture on each box are in `categories` in `src/data/catalogue.ts`.
+- **The film settles on the brand**, not on something for sale. Its words are `intro` in `src/data/about.ts`. They are preview copy.
+- **Product pages** have pictures that dissolve between colours (`Photo.tsx`) and a close-look zoom.
 - **Render files**: `render.yaml`, `.node-version`, `RENDER.md`, and `tests/serve.mjs`, which serves the build with Render's headers.
 - **Thirteen new pieces** (`studio/goods_*.py`, `src/data/catalogue.ts`), so the shop has 21. Every piece has its own
   model, three pictures in each colour, sizes where they matter, and matching pieces.
@@ -29,7 +32,7 @@ supplier price or supplier photograph on the site.
   checks its fields and confirms, but sends and stores nothing.
 - **Move the light** (`src/components/Grain.tsx`, `studio/grain.py`): three leathers in close-up, each shot under four lights that follow the pointer or finger.
 - **The film loads as one file** (`studio/pack.py`, `src/lib/film.ts`) in place of up to 64 requests.
-- **Phone menu, grouped footer, links to each group** (`#wallets`, `#belts`, `#bags`, `#travel`).
+- **Phone menu** (a drawer from the left, with the groups folding out under Shop) **and a grouped footer**.
 
 ## Checks
 

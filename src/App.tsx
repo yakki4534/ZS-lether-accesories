@@ -8,18 +8,18 @@ import { Footer } from './components/Footer'
 import { Grain } from './components/Grain'
 import { Header } from './components/Header'
 import { Product } from './components/Product'
+import { Shop } from './components/Shop'
 import { Stage } from './components/Stage'
 import { Travel } from './components/Travel'
 import { getProduct } from './data/catalogue'
-import { filterActions } from './lib/store'
-import { parseRoute, shownHash, useHash, type Route } from './lib/route'
+import { kindName, pageKey, parseRoute, shownHash, useHash, type Kind, type Route } from './lib/route'
 
 const SITE = 'ZS Leather Accessories'
-const SCROLL_KEY = 'zs.demo.scroll'
+const PLACES_KEY = 'zs.demo.places'
 
 function pageTitle(route: Route): string {
   if (route.page === 'home') return SITE
-  const name = route.page === 'product' ? getProduct(route.id).name : { checkout: 'Demo checkout', about: 'About us', contact: 'Contact us' }[route.page]
+  const name = route.page === 'product' ? getProduct(route.id).name : route.page === 'shop' ? kindName(route.kind) : { checkout: 'Demo checkout', about: 'About us', contact: 'Contact us' }[route.page]
   return `${name} · ${SITE}`
 }
 
@@ -30,7 +30,10 @@ export function App() {
   const [bagOpen, setBagOpen] = useState(false)
   const openBag = useCallback(() => setBagOpen(true), [])
   const closeBag = useCallback(() => setBagOpen(false), [])
-  useHomeScroll(hash)
+  // The group that was open last. It stays in place behind a product, so coming back finds it as it was.
+  const [shelf, setShelf] = useState<Kind | null>(null)
+  if (route.page === 'shop' && route.kind !== shelf) setShelf(route.kind)
+  usePlaces(hash)
 
   useEffect(() => {
     document.title = pageTitle(route)
@@ -41,17 +44,22 @@ export function App() {
       <a className="skip" href="#collection">
         Skip to the collection
       </a>
-      <Header onBag={openBag} page={route.page} />
-      {/* The homepage stays in place while a product is open, so coming back finds the same filter and position. */}
+      <Header onBag={openBag} route={route} />
+      {/* The homepage stays in place while another page is open. */}
       <main hidden={!home} id="top">
-        <Stage onAdded={openBag} active={home} />
+        <Stage active={home} />
         <Collection />
         <Grain active={home} />
         <Travel />
       </main>
+      {shelf && (
+        <main hidden={route.page !== 'shop'} id="shop">
+          <Shop kind={shelf} />
+        </main>
+      )}
       {route.page === 'product' && (
         <main>
-          <Product key={route.id} product={getProduct(route.id)} onAdded={openBag} />
+          <Product key={route.id} product={getProduct(route.id)} shelf={shelf} onAdded={openBag} />
         </main>
       )}
       {route.page === 'checkout' && (
@@ -75,33 +83,35 @@ export function App() {
   )
 }
 
-/** Remembers where you were on the homepage, and puts you and the keyboard focus back there. */
-function useHomeScroll(hash: string) {
-  const saved = useRef<number | null>(null)
+const remembered = (r: Route) => r.page === 'home' || r.page === 'shop'
+
+/** Remembers where you were on the homepage and in each group, and puts you and the keyboard focus back there. */
+function usePlaces(hash: string) {
+  const places = useRef<Record<string, number>>({})
   const previous = useRef<string | null>(null)
-  const clicked = useRef<string | null>(null) // a link was followed, as opposed to Back or Forward
+  const clicked = useRef<{ href: string; back: boolean } | null>(null) // a link was followed, as opposed to Back or Forward
   const correction = useRef(0)
 
   useEffect(() => {
     history.scrollRestoration = 'manual'
-    const note = (e: MouseEvent) => {
-      const a = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null
-      if (!a) return
-      clicked.current = a.getAttribute('href')
-      save() // a press can come before the last scroll has been reported
-    }
-    addEventListener('click', note, true)
     const save = () => {
-      if (parseRoute(location.hash).page !== 'home' || parseRoute(shownHash()).page !== 'home') return
-      saved.current = scrollY
+      const here = parseRoute(location.hash)
+      if (remembered(here) && pageKey(here) === pageKey(parseRoute(shownHash()))) places.current[pageKey(here)] = scrollY
+    }
+    const note = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href^="#"]') : null
+      if (!a) return
+      clicked.current = { href: a.getAttribute('href')!, back: 'back' in a.dataset }
+      save() // a press can come before the last scroll has been reported
     }
     const store = () => {
       try {
-        sessionStorage.setItem(SCROLL_KEY, String(saved.current ?? 0))
+        sessionStorage.setItem(PLACES_KEY, JSON.stringify(places.current))
       } catch {
         /* storage blocked: a reload simply starts at the top */
       }
     }
+    addEventListener('click', note, true)
     addEventListener('scroll', save, { passive: true })
     addEventListener('pagehide', store)
     return () => {
@@ -128,36 +138,35 @@ function useHomeScroll(hash: string) {
     }
     const collection = document.getElementById('collection')!
     const toCollection = (): void => void collection.scrollIntoView({ behavior: 'instant' })
-    if (to.page === 'home' && to.group) filterActions.set(to.group)
+    const place = () => places.current[pageKey(to)] ?? 0
     if (from === null) {
       // First load, or a reload.
-      if (to.page !== 'home') return jump(0)
-      let y = 0
       try {
-        y = Number(sessionStorage.getItem(SCROLL_KEY)) || 0
+        const kept: unknown = JSON.parse(sessionStorage.getItem(PLACES_KEY) ?? '{}')
+        for (const [key, y] of Object.entries(kept ?? {})) if (typeof y === 'number') places.current[key] = y
       } catch {
-        /* no saved position */
+        /* no saved positions */
       }
-      return y || to.at === 'top' ? jump(y) : toCollection()
+      return to.page === 'home' && to.at === 'collection' && !place() ? toCollection() : jump(remembered(to) ? place() : 0)
     }
     if (from === hash) return
     const was = parseRoute(from)
-    if (to.page !== 'home') {
-      jump(0)
-      document.getElementById('page-title')?.focus({ preventScroll: true })
+    if (to.page === 'home') {
+      if (was.page === 'home') {
+        // The browser follows links within the homepage by itself; Back and Forward need a hand.
+        if (!link) (to.at === 'collection' ? toCollection : () => jump(0))()
+        return
+      }
+      if (link) return to.at === 'collection' ? toCollection() : jump(0)
+      return to.at === 'collection' && place() < collection.offsetTop - innerHeight / 2 ? toCollection() : jump(place())
+    }
+    // Going back into a group finds the piece you left. Following a link to one starts at its top.
+    if (to.page === 'shop' && (!link || link.back)) {
+      jump(place())
+      if (was.page === 'product') document.querySelector<HTMLElement>(`.shop [data-product="${was.id}"]`)?.focus({ preventScroll: true })
       return
     }
-    if (was.page === 'home') {
-      // The browser follows links within the homepage by itself; Back and Forward need a hand.
-      if (link && !(to.at === 'collection' && to.group)) return
-      return to.at === 'collection' ? toCollection() : jump(0)
-    }
-    if (link === '#top') return jump(0)
-    // From a product, the link to the collection leads back to where you were. From these two it means the collection itself.
-    if ((link === '#collection' && (was.page === 'about' || was.page === 'contact')) || (link && to.group)) return toCollection()
-    const back = saved.current ?? 0
-    if (to.at === 'collection' && back < collection.offsetTop - innerHeight / 2) toCollection()
-    else jump(back)
-    if (was.page === 'product') document.querySelector<HTMLElement>(`[data-product="${was.id}"]`)?.focus({ preventScroll: true })
+    jump(0)
+    document.querySelector<HTMLElement>('main:not([hidden]) h1')?.focus({ preventScroll: true })
   }, [hash])
 }

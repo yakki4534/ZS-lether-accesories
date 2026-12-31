@@ -1,21 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
 import { getProduct, HERO_ID, altText } from '../data/catalogue'
+import { intro } from '../data/about'
 import { film, filmRest, isFilmed } from '../data/media'
 import { clamp01, FILM_END, frameBox, frameTransform, ground, pace, Playhead, Reel, smooth } from '../lib/film'
 import { useStillEdition } from '../lib/hooks'
-import { formatPence } from '../lib/price'
-import { bagActions, useFinish } from '../lib/store'
+import { useFinish } from '../lib/store'
 import { setTone } from '../lib/tone'
 import { Arrow } from './Icons'
-import { Swatches } from './Swatches'
 
 const hero = getProduct(HERO_ID)
 /** Loaded and decodable: a failed image also reports itself as complete. */
 const usable = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
 
-
 interface Props {
-  onAdded: () => void
   /** False while another page is showing. */
   active: boolean
 }
@@ -36,56 +33,36 @@ function Opening() {
         <a className="btn btn-light" href="#collection">
           Shop the collection
         </a>
-        <a className="link" href={`#${hero.id}`}>
-          {hero.name}, {formatPence(hero.pricePence)}
+        <a className="link" href="#about">
+          Our story
         </a>
       </div>
     </>
   )
 }
 
-interface BuyProps {
-  onAdded: () => void
-  group: string
-  /** The film brings these two halves in one after the other. */
-  swatchRef?: Ref<HTMLDivElement>
-  footRef?: Ref<HTMLDivElement>
-}
-function Buy({ onAdded, group, swatchRef, footRef }: BuyProps) {
-  const [finish, setFinish] = useFinish(hero.id)
+/** Where the film settles: who this is, in a breath, and the two ways on. The film brings its halves in one after the other. */
+function Intro({ wordsRef, waysRef }: { wordsRef?: Ref<HTMLDivElement>; waysRef?: Ref<HTMLDivElement> }) {
   return (
     <>
-      <div className="buy-swatches" ref={swatchRef}>
-        <Swatches product={hero} value={finish.id} onChange={setFinish} group={group} names />
+      <div className="intro-words" ref={wordsRef}>
+        <h2 className="intro-title">{intro.title}</h2>
+        <p>{intro.text}</p>
       </div>
-      <div className="buy-foot" ref={footRef}>
-        <h2 className="buy-name">
-          <span>{hero.name}</span>
-          <span className="num">{formatPence(hero.pricePence)}</span>
-        </h2>
-        <p className="muted">{hero.line}</p>
-        <div className="buy-actions">
-          <button
-            className="btn btn-dark"
-            type="button"
-            onClick={() => {
-              bagActions.add({ productId: hero.id, finishId: finish.id })
-              onAdded()
-            }}
-          >
-            Add to bag
-          </button>
-          <a className="link" href={`#${hero.id}`}>
-            See it closely <Arrow />
-          </a>
-        </div>
+      <div className="intro-ways" ref={waysRef}>
+        <a className="btn btn-dark" href="#collection">
+          See the collection
+        </a>
+        <a className="link" href="#about">
+          Our story <Arrow />
+        </a>
       </div>
     </>
   )
 }
 
 /** The scroll film. Everything that moves is written straight to the DOM from one animation frame. */
-function StageFilm({ onAdded, active }: Props) {
+function StageFilm({ active }: Props) {
   const [finish] = useFinish(hero.id)
   const root = useRef<HTMLElement>(null)
   const pin = useRef<HTMLDivElement>(null)
@@ -98,8 +75,8 @@ function StageFilm({ onAdded, active }: Props) {
   const openPart = useRef<HTMLDivElement>(null)
   const edgePart = useRef<HTMLParagraphElement>(null)
   const foldPart = useRef<HTMLParagraphElement>(null)
-  const swatchPart = useRef<HTMLDivElement>(null)
-  const footPart = useRef<HTMLDivElement>(null)
+  const wordsPart = useRef<HTMLDivElement>(null)
+  const waysPart = useRef<HTMLDivElement>(null)
   const reel = useRef<Reel | null>(null)
   const p = useRef(0)
   const head = useRef(new Playhead())
@@ -158,8 +135,8 @@ function StageFilm({ onAdded, active }: Props) {
       show(openPart, 1 - smooth(0.03, 0.11, x), -24 * smooth(0.02, 0.12, x))
       show(edgePart, smooth(0.2, 0.27, x) * (1 - smooth(0.4, 0.46, x)), 18 * (1 - smooth(0.2, 0.28, x)) - 18 * smooth(0.4, 0.46, x))
       show(foldPart, smooth(0.5, 0.56, x) * (1 - smooth(0.62, 0.67, x)), 18 * (1 - smooth(0.5, 0.57, x)) - 18 * smooth(0.62, 0.67, x))
-      show(swatchPart, smooth(0.75, 0.82, x), 16 * (1 - smooth(0.75, 0.83, x)))
-      show(footPart, smooth(0.82, 0.9, x), 16 * (1 - smooth(0.82, 0.9, x)))
+      show(wordsPart, smooth(0.75, 0.82, x), 16 * (1 - smooth(0.75, 0.83, x)))
+      show(waysPart, smooth(0.82, 0.9, x), 16 * (1 - smooth(0.82, 0.9, x)))
       thread.current!.style.transform = `scaleX(${clamp01(x / 0.74).toFixed(4)})`
       thread.current!.style.opacity = (1 - smooth(0.74, 0.8, x)).toFixed(3)
       rule.current!.style.transform = `scaleX(${smooth(0.73, 0.85, x).toFixed(4)})`
@@ -289,11 +266,9 @@ function StageFilm({ onAdded, active }: Props) {
           <p className="part part-line display-2" ref={foldPart}>
             Four cards. One fold.
           </p>
-          <div className="part part-buy" onFocus={() => goTo(true)}>
-            <span className="buy-rule" ref={rule} aria-hidden="true" />
-            <div className="buy">
-              <Buy onAdded={onAdded} group="stage" swatchRef={swatchPart} footRef={footPart} />
-            </div>
+          <div className="part part-intro" onFocus={() => goTo(true)}>
+            <span className="intro-rule" ref={rule} aria-hidden="true" />
+            <Intro wordsRef={wordsPart} waysRef={waysPart} />
           </div>
         </div>
       </div>
@@ -316,7 +291,7 @@ const EDGE = {
 } as const
 
 /** The same story, words and controls as four still pictures, with nothing pinned and nothing moving. */
-function StageStills({ onAdded, active }: Props) {
+function StageStills({ active }: Props) {
   const [finish] = useFinish(hero.id)
   const dark = useRef<HTMLDivElement>(null)
   const [cut, setCut] = useState(() => frameBox(innerWidth, innerHeight).cut)
@@ -358,8 +333,8 @@ function StageStills({ onAdded, active }: Props) {
       </div>
       <div className="still-panel still-light">
         <img width={width} height={height} src={filmRest(cut, finish.id, 'close')} alt="" />
-        <div className="still-copy buy">
-          <Buy onAdded={onAdded} group="stills" />
+        <div className="still-copy">
+          <Intro />
         </div>
       </div>
     </section>

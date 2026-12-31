@@ -79,8 +79,11 @@ describe('catalogue', () => {
       expect(p.pairsWith.length).toBeGreaterThan(0)
     }
   })
+  it('puts a real picture on every box', () => {
+    for (const c of categories) expect(getProduct(c.cover.product).finishes.map((f) => f.id)).toContain(c.cover.finish)
+  })
   it('keeps product addresses clear of page and group addresses', () => {
-    const taken = new Set<string>([...categories.map((c) => c.id), 'collection', 'about', 'contact', 'bag', 'checkout', 'settings', 'sidebar', 'customize', 'upgrade', 'downloads'])
+    const taken = new Set<string>([...categories.map((c) => c.id), 'collection', 'everything', 'about', 'contact', 'bag', 'checkout', 'settings', 'sidebar', 'customize', 'upgrade', 'downloads'])
     expect(products.filter((p) => taken.has(p.id))).toEqual([])
   })
   it('formats pounds, with pence only when needed', () => {

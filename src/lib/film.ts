@@ -64,6 +64,11 @@ export function ground(p: number): string {
   return 'rgb(246 243 237)'
 }
 
+/** In the last upright frame, the top and foot of the piece as fractions of the frame's height. */
+export const PIECE = { top: 0.157, foot: 0.497 }
+/** CSS turns the frame about this height (see .film). */
+const AXIS = 0.6
+
 /** Which cut to show, and how large its frame is laid out over the stage. */
 export function frameBox(vw: number, vh: number) {
   const cut: Cut = vw / vh < 0.95 ? 'tall' : 'wide'
@@ -74,17 +79,22 @@ export function frameBox(vw: number, vh: number) {
     // On taller ones there is space above the frame, so it rides up to run off the top of the screen.
     const top = Math.max(0, (vh - height) * 0.35)
     const lift = Math.max(top, height * 0.7 - vh * 0.76)
-    return { cut, width: vw, height, left: 0, top, fit: 1, lift }
+    // At rest the introduction stands below the piece. On short screens the piece moves up, then shrinks, to leave it room.
+    const words = vw >= 600 ? 236 + vh * 0.05 : vh > 600 ? 288 : 256
+    const foot = Math.min(PIECE.foot * height, vh - words - top)
+    const small = clamp01((foot + top - 68) / ((PIECE.foot - PIECE.top) * height))
+    return { cut, width: vw, height, left: 0, top, fit: 1, lift, small, rise: height * (AXIS - (AXIS - PIECE.foot) * small) - foot }
   }
   const k = Math.max(vw / fw, vh / fh)
-  return { cut, width: fw * k, height: fh * k, left: (vw - fw * k) / 2, top: (vh - fh * k) / 2, fit: Math.min(1, vw / fw / k) * (vh < 500 ? 0.86 : 1), lift: 0 }
+  return { cut, width: fw * k, height: fh * k, left: (vw - fw * k) / 2, top: (vh - fh * k) / 2, fit: Math.min(1, vw / fw / k) * (vh < 500 ? 0.86 : 1), lift: 0, small: 1, rise: 0 }
 }
 /** 1 while the camera is close, 0 while the whole piece is in view. */
 const closeness = (p: number) => smooth(0.05, 0.15, p) * (1 - smooth(0.5, 0.7, p))
 /** Close views more than fill the stage, which hides the slivers a carried frame leaves at its edges; whole-product views fit inside it, so nothing is cropped on squarer screens. */
-export function frameTransform(p: number, box: { fit: number; lift: number }): string {
+export function frameTransform(p: number, box: { fit: number; lift: number; small: number; rise: number }): string {
   const c = closeness(p)
-  return `translate3d(0,${(-box.lift * c).toFixed(1)}px,0) scale(${(box.fit + (1.03 - box.fit) * c).toFixed(4)})`
+  const rest = smooth(0.68, 0.84, p)
+  return `translate3d(0,${(-box.lift * c - box.rise * rest).toFixed(1)}px,0) scale(${(box.fit + (1.03 - box.fit) * c - (1 - box.small) * rest).toFixed(4)})`
 }
 
 /**

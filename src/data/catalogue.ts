@@ -17,7 +17,7 @@ export const leathers = {
   stone: 'Stone',
 } as const
 export type LeatherId = keyof typeof leathers
-export type CategoryId = 'wallets' | 'belts' | 'bags' | 'travel'
+export type CategoryId = 'wallets' | 'card-holders' | 'belts' | 'watch-straps' | 'bags' | 'travel'
 export type ShotId = 'main' | 'alt' | 'detail'
 
 export interface Finish {
@@ -62,12 +62,17 @@ const STONE = one('stone')
 const WAIST = { label: 'Waist size', unit: 'in', options: ['30', '32', '34', '36', '38', '40'], hint: 'Choose the size you wear in trousers.' }
 const LUGS = { label: 'Lug width', unit: 'mm', options: ['18', '20', '22'], hint: 'Measure the gap between the two arms of the watch case that hold the strap.' }
 
-/** The groups on the collection page, in order. The first piece listed in each group is shown largest. */
-export const categories: readonly { id: CategoryId; name: string; line: string }[] = [
-  { id: 'wallets', name: 'Wallets', line: 'For cards, notes and the coins you still carry.' },
-  { id: 'belts', name: 'Belts and straps', line: 'For the waist and the wrist, sized to fit.' },
-  { id: 'bags', name: 'Bags', line: 'For the desk, the train and two nights away.' },
-  { id: 'travel', name: 'Travel and small pieces', line: 'For keys, cables, passports and the bathroom shelf.' },
+/**
+ * The groups, in order. Each is a box on the homepage and a page of its own. The first piece listed in a group is
+ * shown largest there; `cover` is the picture on its box.
+ */
+export const categories: readonly { id: CategoryId; name: string; line: string; cover: { product: string; finish: string } }[] = [
+  { id: 'wallets', name: 'Wallets', line: 'For cards, notes and the coins you still carry.', cover: { product: 'classic-bifold', finish: 'espresso' } },
+  { id: 'card-holders', name: 'Card holders', line: 'For the days when a few cards will do.', cover: { product: 'stud-card-case', finish: 'forest' } },
+  { id: 'belts', name: 'Belts', line: 'For a suit, for jeans, and one that turns over for both.', cover: { product: 'casual-belt', finish: 'tan' } },
+  { id: 'watch-straps', name: 'Watch straps', line: 'A change of leather for the watch you already wear.', cover: { product: 'contrast-strap', finish: 'navy' } },
+  { id: 'bags', name: 'Bags', line: 'For the desk, the train and two nights away.', cover: { product: 'weekender', finish: 'cognac' } },
+  { id: 'travel', name: 'Travel pieces', line: 'For keys, cables, passports and the bathroom shelf.', cover: { product: 'zip-pouch', finish: 'oxblood' } },
 ]
 
 export const products: readonly Product[] = [
@@ -98,7 +103,7 @@ export const products: readonly Product[] = [
   {
     id: 'fold-cardholder',
     name: 'Fold Cardholder',
-    category: 'wallets',
+    category: 'card-holders',
     pricePence: 4900,
     line: 'Four cards and a folded note.',
     description:
@@ -167,7 +172,7 @@ export const products: readonly Product[] = [
   {
     id: 'stud-card-case',
     name: 'Stud Card Case',
-    category: 'wallets',
+    category: 'card-holders',
     pricePence: 5900,
     line: 'Two studs and a sloping flap.',
     description:
@@ -213,7 +218,7 @@ export const products: readonly Product[] = [
   {
     id: 'money-clip',
     name: 'Money Clip',
-    category: 'wallets',
+    category: 'card-holders',
     pricePence: 5500,
     line: 'Two cards, a few notes, nothing else.',
     description:
@@ -312,7 +317,7 @@ export const products: readonly Product[] = [
   {
     id: 'classic-watch-strap',
     name: 'Classic Watch Strap',
-    category: 'belts',
+    category: 'watch-straps',
     pricePence: 4500,
     line: 'Padded at the watch, fine at the buckle.',
     description:
@@ -336,7 +341,7 @@ export const products: readonly Product[] = [
   {
     id: 'contrast-strap',
     name: 'Contrast Strap',
-    category: 'belts',
+    category: 'watch-straps',
     pricePence: 4900,
     line: 'Crocodile-pressed, with stitching you can see.',
     description:

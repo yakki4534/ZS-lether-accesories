@@ -1,5 +1,5 @@
 /**
- * Browser checks for About us, Contact us and the phone menu, run against the built site.
+ * Browser checks for About us, Contact us and the menu, run against the built site.
  *   npm run build && npm run preview -- --port 4173
  *   node tests/pages.cjs [group ...]          groups: routes menu form faq layout still shift
  * Needs Playwright with Chromium on this machine. URL=... points it somewhere else.
@@ -74,19 +74,27 @@ const groups = {
   },
   async menu(b) {
     const p = await open(b, PHONE)
-    eq('menu', 'the phone header shows Bag and Menu', (await p.locator('.header-nav > *:visible').allTextContents()).map((t) => t.split(' ')[0]), ['Bag', 'Menu'])
+    const spots = await p.evaluate(() => ['.header-narrow', '.header-home', '.header-bag'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return (r.left + r.right) / 2 / innerWidth }))
+    check('menu', 'the phone header has Menu on the left, the name in the middle and Bag on the right', spots[0] < 0.25 && Math.abs(spots[1] - 0.5) < 0.03 && spots[2] > 0.75, spots.map((x) => x.toFixed(2)).join())
     await openMenu(p)
-    eq('menu', 'four choices', (await p.locator('.menu-list > li > :is(a, button)').allTextContents()).map((t) => t.replace(/ \d.*/, '')), ['Collection', 'About us', 'Contact us', 'Bag'])
-    eq('menu', 'the four kinds sit under Collection', await p.locator('.menu-kinds a').allTextContents(), ['Wallets', 'Belts and straps', 'Bags', 'Travel and small pieces'])
-    check('menu', 'covers the whole screen', await p.evaluate(() => { const r = document.querySelector('.menu').getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height >= innerHeight }))
+    eq('menu', 'four choices', (await p.locator('.menu-list > li > :is(a, button)').allTextContents()).map((t) => t.replace(/ \d.*/, '').trim()), ['Shop', 'About us', 'Contact us', 'Bag'])
+    eq('menu', 'every kind sits under Shop', await p.locator('.menu-kinds a').allTextContents(), ['Wallets', 'Card holders', 'Belts', 'Watch straps', 'Bags', 'Travel pieces', 'See everything'])
+    await p.waitForTimeout(500)
+    check('menu', 'it stands at the left edge, full height, with the page still in sight', await p.evaluate(() => { const r = document.querySelector('.menu').getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width < innerWidth * 0.9 && r.height >= innerHeight }))
+    const kindsTall = () => p.evaluate(() => document.querySelector('.menu-fold').offsetHeight)
+    const tall = await kindsTall(); await p.locator('.menu-shop > button').click(); await p.waitForTimeout(500); const folded = await kindsTall()
+    await p.locator('.menu-shop > button').click(); await p.waitForTimeout(500)
+    check('menu', 'Shop folds away and opens out', tall > 250 && folded === 0 && (await kindsTall()) === tall, `${tall} ${folded}`)
     check('menu', 'the page behind does not scroll', await p.evaluate(() => getComputedStyle(document.documentElement).overflowY === 'hidden'))
-    for (let i = 0; i < 9; i++) await p.keyboard.press('Tab')
+    for (let i = 0; i < 14; i++) await p.keyboard.press('Tab')
     check('menu', 'focus stays inside', await p.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('.menu')))
     await p.keyboard.press('Escape'); await menuShut(p)
     eq('menu', 'Escape closes it and focus returns to Menu', await focused(p), 'Menu')
     check('menu', 'the page scrolls again', await scrolls(p))
     await openMenu(p); await p.locator('.menu').getByRole('button', { name: 'Close' }).click(); await menuShut(p)
     eq('menu', 'Close does the same', await focused(p), 'Menu')
+    await openMenu(p); await p.waitForTimeout(450); await p.touchscreen.tap(375, 400); await menuShut(p)
+    check('menu', 'so does a press on the page beside it, which does nothing else', (await p.isVisible('main#top')) && (await scrolls(p)))
     await place(p, 1800)
     for (const [text, id] of [['About us', 'about'], ['Contact us', 'contact']]) {
       await openMenu(p); await p.locator('.menu a', { hasText: text }).click(); await menuShut(p)
@@ -96,12 +104,11 @@ const groups = {
     eq('menu', 'marks the page you are on', await p.locator('.menu [aria-current="page"]').allTextContents(), ['Contact us'])
     await p.goBack(); await menuShut(p); await p.waitForTimeout(700)
     check('menu', 'Back closes it', (await p.isVisible('main#about')) && (await scrolls(p)))
-    await openMenu(p); await p.locator('.menu a', { hasText: 'Collection' }).click(); await menuShut(p); await p.waitForTimeout(300)
-    check('menu', 'Collection opens the collection', await p.evaluate(() => Math.abs(document.querySelector('.collection').getBoundingClientRect().top) < 100))
-    await place(p, 0); await openMenu(p); await p.locator('.menu a', { hasText: 'Collection' }).click(); await menuShut(p)
-    await p.waitForFunction(() => Math.abs(document.querySelector('.collection').getBoundingClientRect().top) < 100, null, { timeout: 4000 }).catch(() => {})
-    check('menu', 'and does so from the homepage itself', await p.evaluate(() => Math.abs(document.querySelector('.collection').getBoundingClientRect().top) < 100))
-    await openMenu(p); await p.locator('.menu-list button').click(); await p.waitForSelector('.bag[open]'); await menuShut(p)
+    await openMenu(p); await p.locator('.menu a', { hasText: 'Belts' }).click(); await menuShut(p); await p.waitForSelector('main#shop:not([hidden])'); await p.waitForTimeout(400)
+    eq('menu', 'a kind opens its own page', [await p.textContent('.shop h1'), await scrollTop(p), await scrolls(p)], ['Belts', 0, true])
+    await openMenu(p); eq('menu', 'and is marked as open', await p.locator('.menu [aria-current="page"]').allTextContents(), ['Belts'])
+    await p.keyboard.press('Escape'); await menuShut(p)
+    await openMenu(p); await p.locator('.menu-list button', { hasText: 'Bag' }).click(); await p.waitForSelector('.bag[open]'); await menuShut(p)
     check('menu', 'Bag swaps the menu for the bag, still holding the page', await p.evaluate(() => getComputedStyle(document.documentElement).overflowY === 'hidden'))
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.bag').open)
     eq('menu', 'closing the bag returns focus to Menu', await focused(p), 'Menu')
@@ -114,9 +121,10 @@ const groups = {
       const r = await s.evaluate(() => {
         const m = document.querySelector('.menu')
         const rows = [...m.querySelectorAll('.menu-list a, .menu-list button, .menu-head button')].map((e) => e.getBoundingClientRect())
-        return { scrolls: m.scrollHeight > m.clientHeight + 1, over: m.scrollWidth > m.clientWidth, small: rows.filter((q) => q.height < 44 || q.width < 44).length, off: rows.filter((q) => q.bottom > innerHeight || q.right > innerWidth).length }
+        m.scrollTo(0, m.scrollHeight); const last = m.querySelector('.menu-list > li:last-child').getBoundingClientRect()
+        return { reachable: last.bottom <= innerHeight, over: m.scrollWidth > m.clientWidth, small: rows.filter((q) => q.height < 43.9 || q.width < 43.9).length, off: rows.filter((q) => q.right > m.clientWidth).length }
       })
-      eq('menu', `${viewport.width}x${viewport.height}: everything fits without scrolling, targets at least 44px`, r, { scrolls: false, over: false, small: 0, off: 0 })
+      eq('menu', `${viewport.width}x${viewport.height}: everything can be reached, targets at least 44px`, r, { reachable: true, over: false, small: 0, off: 0 })
       await s.context().close()
     }
     // The header still takes its colour from what is beneath it.

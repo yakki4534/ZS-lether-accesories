@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type TouchEvent } from 'react'
 import { categories, NOTICE } from '../data/catalogue'
 import { countItems } from '../lib/bag'
-import type { Route } from '../lib/route'
+import { kindHash, type Route } from '../lib/route'
 import { useBag } from '../lib/store'
 import { getTone, onTone } from '../lib/tone'
-import { Mark } from './Icons'
+import { Mark, Minus, Plus } from './Icons'
 
 export function Lockup() {
   return (
@@ -20,10 +20,12 @@ export function Lockup() {
 /** From this width the header has room for every link, so there is no menu. Matches the media queries in base.css. */
 const ROOMY = '(min-width: 760px)'
 
-export function Header({ onBag, page }: { onBag: () => void; page: Route['page'] }) {
+export function Header({ onBag, route }: { onBag: () => void; route: Route }) {
+  const { page } = route
   const stage = useSyncExternalStore(onTone, getTone, getTone)
   const count = countItems(useBag())
   const [menuOpen, setMenuOpen] = useState(false)
+  const [shopOpen, setShopOpen] = useState(true)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   const here = (p: Route['page']) => (page === p ? 'page' : undefined)
   const bagLabel = (
@@ -34,6 +36,9 @@ export function Header({ onBag, page }: { onBag: () => void; page: Route['page']
   )
   return (
     <header className="header" data-tone={page === 'home' ? stage : 'solid'}>
+      <button className="header-link header-narrow" type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog">
+        Menu
+      </button>
       <a className="header-home" href="#top" aria-label="ZS Leather Accessories, home">
         <Lockup />
       </a>
@@ -47,27 +52,26 @@ export function Header({ onBag, page }: { onBag: () => void; page: Route['page']
         <a className="header-link header-wide" href="#contact" aria-current={here('contact')}>
           <span>Contact</span>
         </a>
-        <button className="header-link" type="button" onClick={onBag} aria-haspopup="dialog">
+        <button className="header-link header-bag" type="button" onClick={onBag} aria-haspopup="dialog">
           {bagLabel}
-        </button>
-        <button className="header-link header-narrow" type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog">
-          Menu
         </button>
       </nav>
       <Menu open={menuOpen} onClose={closeMenu}>
-        <li>
-          <a href="#collection" onClick={closeMenu}>
-            Collection
-          </a>
-          <ul className="menu-kinds">
-            {categories.map((c) => (
-              <li key={c.id}>
-                <a href={`#${c.id}`} onClick={closeMenu}>
-                  {c.name}
-                </a>
-              </li>
-            ))}
-          </ul>
+        <li className="menu-shop" data-open={shopOpen || undefined}>
+          <button type="button" aria-expanded={shopOpen} aria-controls="menu-kinds" onClick={() => setShopOpen(!shopOpen)}>
+            Shop {shopOpen ? <Minus /> : <Plus />}
+          </button>
+          <div className="menu-fold" id="menu-kinds" inert={!shopOpen}>
+            <ul className="menu-kinds">
+              {[...categories.map((c) => ({ id: c.id, name: c.name })), { id: 'all' as const, name: 'See everything' }].map((c) => (
+                <li key={c.id}>
+                  <a href={kindHash(c.id)} aria-current={route.page === 'shop' && route.kind === c.id ? 'page' : undefined} onClick={closeMenu}>
+                    {c.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </li>
         <li>
           <a href="#about" aria-current={here('about')} onClick={closeMenu}>
@@ -96,7 +100,7 @@ export function Header({ onBag, page }: { onBag: () => void; page: Route['page']
   )
 }
 
-/** The phone menu. A native modal dialog, handled like the bag: focus stays inside, Escape closes it, and focus returns to the button. */
+/** The phone menu: a drawer from the left edge. A native modal dialog, handled like the bag: focus stays inside, Escape closes it, and focus returns to the button. */
 function Menu({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
@@ -123,14 +127,23 @@ function Menu({ open, onClose, children }: { open: boolean; onClose: () => void;
     }
   }, [open, onClose])
 
+  // A push back towards the edge it came from puts it away.
+  const touch = useRef({ x: 0, y: 0 })
+  const start = (e: TouchEvent) => void (touch.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY })
+  const end = (e: TouchEvent) => {
+    const dx = e.changedTouches[0]!.clientX - touch.current.x
+    if (dx < -60 && Math.abs(e.changedTouches[0]!.clientY - touch.current.y) < -dx) onClose()
+  }
+
   return (
-    <dialog ref={dialog} className="menu" aria-label="Menu" onClose={onClose}>
+    // The drawer fills the dialog, so a press on the dialog itself is a press on the page beside it.
+    <dialog ref={dialog} className="menu" aria-label="Menu" onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()} onTouchStart={start} onTouchEnd={end}>
       <div className="menu-inner">
         <div className="menu-head">
-          <Lockup />
           <button className="header-link" type="button" onClick={onClose}>
             Close
           </button>
+          <Mark className="lockup-mark" />
         </div>
         <nav aria-label="Menu">
           <ul className="menu-list">{children}</ul>

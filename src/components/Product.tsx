@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } fr
 import { altText, getProduct, NOTICE, type Finish, type Product as ProductType, type ShotId } from '../data/catalogue'
 import { still, stillSet } from '../data/media'
 import { formatPence } from '../lib/price'
+import { kindHash, kindName, type Kind } from '../lib/route'
 import { bagActions, useFinish } from '../lib/store'
 import { Arrow, Loupe } from './Icons'
 import { Photo } from './Photo'
@@ -10,7 +11,14 @@ import { Swatches } from './Swatches'
 
 const SHOTS: readonly ShotId[] = ['main', 'alt', 'detail']
 
-export function Product({ product, onAdded }: { product: ProductType; onAdded: () => void }) {
+interface ProductProps {
+  product: ProductType
+  /** The group that was open before this page, if any. */
+  shelf: Kind | null
+  onAdded: () => void
+}
+export function Product({ product, shelf, onAdded }: ProductProps) {
+  const back = shelf === 'all' ? shelf : product.category
   const [finish, setFinish] = useFinish(product.id)
   const [size, setSize] = useState<string>()
   const [needsSize, setNeedsSize] = useState(false)
@@ -38,8 +46,8 @@ export function Product({ product, onAdded }: { product: ProductType; onAdded: (
 
   return (
     <article className="product" aria-labelledby="page-title">
-      <a className="link product-back" href="#collection">
-        <Arrow back /> The collection
+      <a className="link product-back" href={kindHash(back)} data-back>
+        <Arrow back /> {kindName(back)}
       </a>
       <Gallery product={product} finish={finish} />
       <div className="product-info">

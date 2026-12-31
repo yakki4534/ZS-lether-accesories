@@ -291,6 +291,16 @@ button {
 }
 /* below 760px the links move into the menu */
 @media (max-width: 759.98px) {
+  .header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .header-narrow {
+    justify-self: start;
+  }
+  .header-nav {
+    justify-self: end;
+  }
   .header-wide {
     display: none;
   }
@@ -330,11 +340,15 @@ button {
   }
 }
 
-/* phone menu: covers the screen, with Close exactly where Menu was and the links within reach of a thumb */
+/* phone menu: a drawer from the left edge, with Close exactly where Menu was */
+.header-narrow,
+.menu-head .header-link {
+  justify-content: flex-start;
+}
 .menu {
   position: fixed;
-  inset: 0;
-  width: 100%;
+  inset: 0 auto 0 0;
+  width: min(86vw, 24rem);
   height: 100%;
   max-width: none;
   max-height: none;
@@ -345,25 +359,39 @@ button {
   color: var(--text-strong);
   overflow-y: auto;
   overscroll-behavior: contain;
-  opacity: 0;
-  transition: opacity 0.22s, display 0.22s allow-discrete, overlay 0.22s allow-discrete;
+  transform: translateX(-100%);
+  transition: transform 0.42s var(--ease), display 0.42s allow-discrete, overlay 0.42s allow-discrete;
 }
 .menu[open] {
-  opacity: 1;
+  transform: none;
+}
+.menu::backdrop {
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity 0.42s, display 0.42s allow-discrete, overlay 0.42s allow-discrete;
+}
+.menu[open]::backdrop {
+  opacity: 0.55;
 }
 @starting-style {
   .menu[open] {
+    transform: translateX(-100%);
+  }
+  .menu[open]::backdrop {
     opacity: 0;
   }
 }
-.menu::backdrop {
-  background: none;
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu::backdrop {
+    transition: none;
+  }
 }
 .menu-inner {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  padding: 0 var(--gr) max(1.25rem, env(safe-area-inset-bottom, 0px)) var(--gl);
+  padding: 0 var(--gutter) max(1.25rem, env(safe-area-inset-bottom, 0px)) var(--gl);
 }
 .menu-head {
   display: flex;
@@ -372,41 +400,56 @@ button {
   flex: none;
   height: calc(var(--header) + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
-  margin-bottom: auto;
+  margin-bottom: var(--s2);
 }
 .menu-list > li {
   position: relative;
 }
-/* each rule draws itself and the word settles onto it */
 .menu-list > li::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
   height: 1px;
   background: var(--rule);
-  transform-origin: 0 50%;
 }
 .menu-list > li > :is(a, button) {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: clamp(4.25rem, 10vh, 6rem);
-  font: 400 clamp(2rem, 10vw, 3rem) / 1.1 var(--serif);
-  letter-spacing: -0.01em;
+  min-height: 3.9rem;
+  font: 400 1.75rem / 1.1 var(--serif);
   text-align: left;
 }
-/* the four kinds, two by two, under Collection */
-.menu-kinds {
+.menu-shop > button {
+  justify-content: space-between;
+}
+/* the groups open and close under Shop */
+.menu-fold {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 2rem;
-  margin: -0.75rem 0 0.75rem;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.38s var(--ease);
+}
+.menu-shop[data-open] .menu-fold {
+  grid-template-rows: 1fr;
+}
+.menu-kinds {
+  min-height: 0;
+  overflow: hidden;
+}
+.menu-kinds li:last-child {
+  padding-bottom: 0.75rem;
 }
 .menu-kinds a {
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-  color: var(--text-quiet);
+  color: var(--text);
+}
+.menu-kinds a[aria-current] {
+  text-decoration: underline;
+  text-decoration-color: var(--saddle);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.4em;
 }
 .menu-list .header-count {
   font: 400 0.62em/1 var(--sans);
@@ -422,52 +465,7 @@ button {
   padding-top: 1rem;
   border-top: 1px solid var(--rule);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .menu[open] .menu-list > li::before {
-    animation: menu-rule 0.45s var(--ease) backwards;
-  }
-  .menu[open] .menu-list > li > :is(a, button, ul) {
-    animation: menu-word 0.4s var(--ease) backwards;
-  }
-  .menu[open] .menu-list > li:nth-child(2)::before,
-  .menu[open] .menu-list > li:nth-child(2) > :is(a, button) {
-    animation-delay: 0.04s;
-  }
-  .menu[open] .menu-list > li:nth-child(3)::before,
-  .menu[open] .menu-list > li:nth-child(3) > :is(a, button) {
-    animation-delay: 0.08s;
-  }
-  .menu[open] .menu-list > li:nth-child(4)::before,
-  .menu[open] .menu-list > li:nth-child(4) > :is(a, button) {
-    animation-delay: 0.12s;
-  }
-}
-@keyframes menu-rule {
-  from {
-    transform: scaleX(0);
-  }
-}
-@keyframes menu-word {
-  from {
-    transform: translateY(0.9rem);
-    opacity: 0;
-  }
-}
-/* a phone on its side: two columns, so nothing needs scrolling */
-@media (max-height: 520px) {
-  .menu-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 2rem;
-  }
-  .menu-list > li:first-child {
-    grid-row: span 3; /* Collection and its kinds beside the other three */
-  }
-  .menu-list > li > :is(a, button) {
-    min-height: 3.5rem;
-    font-size: 2rem;
-  }
-}
+
 
 /* swatches: the brass rule under the chosen leather is the product's painted edge */
 .swatches {

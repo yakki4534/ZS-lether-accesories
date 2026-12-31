@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-const PIECE = 'piece'
+const EASE = 'cubic-bezier(0.3, 0.1, 0.1, 1)'
 
 export interface Moving {
   /** The picture that is leaving, if it is on screen. */
@@ -10,69 +10,102 @@ export interface Moving {
   to?: () => Element | null | undefined
 }
 
-/** Phones and tablets. Their page-sized snapshots cost more memory than the browser may have to spare. */
-const touch = () => matchMedia('(hover: none) and (pointer: coarse)').matches
-const EASE = 'cubic-bezier(0.3, 0.1, 0.1, 1)'
-
-/** The picture inside an element, and where it is, if any of it is on screen. */
-function seen(el: Element | null | undefined): { img: HTMLImageElement; box: DOMRect } | null {
+interface Seen {
+  img: HTMLImageElement
+  left: number
+  top: number
+  width: number
+  height: number
+}
+/** The picture inside an element, and exactly where it is drawn, if any of it is on screen. */
+function seen(el: Element | null | undefined): Seen | null {
   const img = el instanceof HTMLImageElement ? el : el?.querySelector<HTMLImageElement>('img:last-of-type')
   const box = img?.getBoundingClientRect()
-  return img && box && box.width && box.bottom > 0 && box.top < innerHeight ? { img, box } : null
+  if (!img || !box?.width || box.bottom < 0 || box.top > innerHeight) return null
+  const fit = Math.min(box.width / (img.naturalWidth || 1), box.height / (img.naturalHeight || 1))
+  const width = img.naturalWidth ? img.naturalWidth * fit : box.width
+  const height = img.naturalHeight ? img.naturalHeight * fit : box.height
+  return { img, left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height }
 }
 
-/** The same movement without snapshots: one copy of the touched picture flies to its new place while the page fades in. */
-function fly(change: () => void, moving: Moving): void {
-  const from = seen(moving.from)
-  const src = from?.img.currentSrc
-  flushSync(change)
-  document.querySelector('main:not([hidden])')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' })
-  const to = from && src ? seen(moving.to?.()) : null
-  if (!from || !src || !to) return
-  const copy = new Image()
-  copy.src = src
-  copy.alt = ''
-  copy.setAttribute('aria-hidden', 'true')
-  const { left, top, width, height } = to.box
-  copy.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;object-fit:contain;z-index:5;pointer-events:none;transform-origin:0 0`
-  document.body.append(copy)
-  to.img.style.opacity = '0'
-  const done = () => {
-    to.img.style.opacity = ''
-    copy.remove()
-  }
-  copy
-    .animate([{ transform: `translate(${from.box.left - left}px, ${from.box.top - top}px) scale(${from.box.width / width})` }, { transform: 'none' }], { duration: 480, easing: EASE })
-    .finished.then(done, done)
+/** A copy of a picture, drawn at once from the pixels already on screen. A second <img> could blink while it loads. */
+function lift({ img, left, top, width, height }: Seen): HTMLCanvasElement | null {
+  if (!img.complete || !img.naturalWidth) return null
+  const copy = document.createElement('canvas')
+  copy.width = Math.min(img.naturalWidth, 900)
+  copy.height = Math.round((copy.width * img.naturalHeight) / img.naturalWidth)
+  copy.getContext('2d')?.drawImage(img, 0, 0, copy.width, copy.height)
+  copy.className = 'flight'
+  Object.assign(copy.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
+  return copy
 }
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+/** Finishes the page change that is under way, if there is one. */
+let land: (() => void) | null = null
 
 /**
- * Runs a page change as one movement where the browser can: the picture that was touched travels to its new place
- * while everything else dissolves. Elsewhere, and for reduced motion, the change is simply immediate.
+ * Changes page in one movement: the picture that was touched stays up and travels to its new place, while the page
+ * behind it passes through plain ivory. Nothing is removed before what replaces it is ready, so nothing flashes, and
+ * only one picture and one flat colour move, so it is light enough for any phone.
  */
 export function dissolve(change: () => void, moving: Moving = {}): void {
+  land?.()
   if (calm() || document.visibilityState !== 'visible') return change()
-  if (touch()) return fly(change, moving)
-  if (!document.startViewTransition) return change()
-  const named: HTMLElement[] = []
-  const name = (el: Element | null | undefined) => {
-    if (!(el instanceof HTMLElement)) return
-    const r = el.getBoundingClientRect()
-    if (r.bottom < 0 || r.top > innerHeight || !r.width) return
-    el.style.viewTransitionName = PIECE
-    named.push(el)
-  }
-  name(moving.from)
-  const run = document.startViewTransition(async () => {
+  const from = seen(moving.from)
+  const copy = from && lift(from)
+  const veil = document.createElement('div')
+  veil.className = 'veil'
+  document.body.append(veil)
+  const frameOf = ({ img }: Seen) => img.closest<HTMLElement>('.photo') ?? img
+  const source = from && copy ? frameOf(from) : null
+  if (copy) document.body.append(copy)
+  if (source) source.style.visibility = 'hidden' // the copy stands exactly here; both at once would double the shadow
+
+  let turned = false
+  let held: HTMLElement | null = null
+  const turn = () => {
+    if (turned) return
+    turned = true
+    if (source) source.style.visibility = ''
     flushSync(change)
-    for (const el of named.splice(0)) el.style.viewTransitionName = ''
-    const el = moving.to?.()
-    name(el)
-    // Wait a moment for the arriving picture, so it does not blink in after the movement.
-    const img = el instanceof HTMLImageElement ? el : el?.querySelector('img:last-of-type')
-    if (img instanceof HTMLImageElement) await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 160))])
-  })
-  const tidy = () => named.forEach((el) => (el.style.viewTransitionName = ''))
-  run.finished.then(tidy, tidy)
-  run.ready.catch(() => {}) // skipped, for example by a second tap: the change itself has still happened
+  }
+  const clear = () => {
+    if (land === clear) land = null
+    turn()
+    if (held) held.style.visibility = ''
+    veil.remove()
+    copy?.remove()
+    if (copy) copy.width = 0 // hands its memory back now, not whenever the browser gets round to it
+  }
+  land = clear
+
+  const run = async () => {
+    // The timer is for a browser that has stopped animating: the page still changes.
+    await Promise.race([veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: 'ease-out', fill: 'forwards' }).finished, wait(500)])
+    if (land !== clear) return
+    turn()
+    const lifted = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-in-out', fill: 'forwards' }).finished
+    const to = copy && seen(moving.to?.())
+    if (from && copy && to) {
+      held = frameOf(to)
+      held.style.visibility = 'hidden'
+      const there = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`
+      await Promise.race([copy.animate([{ transform: 'none' }, { transform: there }], { duration: 460, easing: EASE, fill: 'forwards' }).finished, wait(900)])
+      // Once the real picture is ready to draw, it takes over within one frame.
+      await Promise.race([to.img.decode().catch(() => {}), wait(1500)])
+    } else {
+      copy?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' })
+      await Promise.race([lifted, wait(600)])
+    }
+    if (land === clear) clear()
+  }
+  run().catch(clear)
+}
+
+/** A change within a page, such as a colour filter: only the part that changes softens. */
+export function soften(change: () => void, part: () => Element | null | undefined): void {
+  flushSync(change)
+  if (!calm()) part()?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
 }
