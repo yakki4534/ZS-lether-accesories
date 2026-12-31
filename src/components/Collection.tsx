@@ -103,7 +103,7 @@ function LeatherFilter({ value, onChange }: { value: LeatherId | null; onChange:
 function Tile({ product, large }: { product: Product; large: boolean }) {
   const [finish, setFinish] = useFinish(product.id)
   const [turned, setTurned] = useState(false)
-  const sizes = large ? '(min-width: 1000px) 48vw, 100vw' : '(min-width: 1000px) 24vw, 48vw'
+  const sizes = large ? '(min-width: 1000px) 48vw, 100vw' : '(min-width: 1000px) 24vw, (max-width: 480px) 180px, 48vw'
   return (
     <li className={large ? 'tile tile-large' : 'tile'}>
       <a

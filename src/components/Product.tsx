@@ -217,7 +217,7 @@ function Gallery({ product, finish }: { product: ProductType; finish: Finish }) 
             <Photo
               src={still(product.id, finish.id, shot, 1100)}
               srcSet={stillSet(product.id, finish.id, shot)}
-              sizes={near ? '(min-width: 1000px) 120vw, 220vw' : '(min-width: 1000px) 58vw, 100vw'}
+              sizes={near ? '(min-width: 1000px) 120vw, 220vw' : '(min-width: 1000px) 58vw, (max-width: 480px) 360px, 100vw'}
               first={i === 0}
               {...(i === 0 ? { low: still(product.id, finish.id, shot, 560) } : {})}
               alt={altText(product, finish, shot)}

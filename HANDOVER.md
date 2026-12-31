@@ -14,8 +14,12 @@ supplier price or supplier photograph on the site.
   tumbled, crocodile-pressed, cross-pressed), a wax finish with its own reflections, layered edge paint,
   finer twisted thread, brushed brass, modelled zip teeth, and a lighting set that metal can reflect.
 - **Existing pictures re-shot** with the new materials; close-ups now also come at 1600 px.
-- **Film player** (`src/lib/film.ts`): frames near the playhead are kept decoded; easing runs on elapsed
-  time, so 60 and 120 Hz screens move alike.
+- **Film player** (`src/lib/film.ts`): scrolling is paced by how far the picture travels (`studio/pace.py`), a
+  sprung playhead follows it, and frames are carried to the exact camera position between shots. Easing runs on
+  elapsed time, so 60 and 120 Hz screens move alike.
+- **Memory on phones**: only the eight or so frames around the playhead are held decoded, none while the film is out of
+  sight. Touch screens change page with one flying picture (`src/lib/transition.ts`) instead of page-sized snapshots.
+  `node tests/journey.cjs light` counts what is held.
 - **Collection** (`src/components/Collection.tsx`): four groups, a colour filter, pictures that dissolve
   between colours (`Photo.tsx`), and a close-look zoom on product pages.
 - **Render files**: `render.yaml`, `.node-version`, `RENDER.md`, and `tests/serve.mjs`, which serves the build with Render's headers.
@@ -34,7 +38,8 @@ supplier price or supplier photograph on the site.
 
 ## Known limits
 
-- Checked in Chromium only. Not yet opened on a real iPhone, in Safari or with a screen reader.
+- The journeys run in Chromium. Every product page was also opened in WebKitGTK, which shares Safari's engine but is not
+  Safari. Not checked on a real iPhone or with a screen reader.
 - Render itself has not been used: `RENDER.md` and `render.yaml` are prepared, and the build was served locally with the same headers.
 - The opening film still uses the first set of materials, at 1280 x 720 and 640 x 1138. `studio/film.py` is set up for a
   sharper, longer version (80 and 68 frames); after rendering it, change the sizes and frame counts in `src/data/media.ts`.

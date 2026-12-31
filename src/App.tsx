@@ -80,12 +80,15 @@ function useHomeScroll(hash: string) {
   const saved = useRef<number | null>(null)
   const previous = useRef<string | null>(null)
   const clicked = useRef<string | null>(null) // a link was followed, as opposed to Back or Forward
+  const correction = useRef(0)
 
   useEffect(() => {
     history.scrollRestoration = 'manual'
     const note = (e: MouseEvent) => {
       const a = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null
-      if (a) clicked.current = a.getAttribute('href')
+      if (!a) return
+      clicked.current = a.getAttribute('href')
+      save() // a press can come before the last scroll has been reported
     }
     addEventListener('click', note, true)
     const save = () => {
@@ -109,6 +112,7 @@ function useHomeScroll(hash: string) {
   }, [])
 
   useLayoutEffect((): void => {
+    cancelAnimationFrame(correction.current) // it belonged to the page before this one
     const from = previous.current
     const link = clicked.current
     previous.current = hash
@@ -118,8 +122,8 @@ function useHomeScroll(hash: string) {
     const jump = (top: number): void => {
       void scrollTo({ top, behavior: 'instant' })
       // A smooth scroll that was still under way can land one more frame after this.
-      requestAnimationFrame(() => {
-        if (Math.abs(scrollY - top) > 1) void scrollTo({ top, behavior: 'instant' })
+      correction.current = requestAnimationFrame(() => {
+        if (scrollY !== top) void scrollTo({ top, behavior: 'instant' })
       })
     }
     const collection = document.getElementById('collection')!

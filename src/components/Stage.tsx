@@ -119,7 +119,7 @@ function StageFilm({ onAdded, active }: Props) {
     let settled = false
     let past = false
     let before = performance.now()
-    const arrived = performance.now()
+    let arrived = Infinity // set by the first frame that is really shown, however long the page change took
 
     const measure = () => {
       const r = el.getBoundingClientRect()
@@ -177,31 +177,52 @@ function StageFilm({ onAdded, active }: Props) {
       const target = clamp01((scrollY - top) / run)
       // On arrival the page may still be moving to a remembered position: go straight there, without replaying the film.
       const away = scrollY < top - innerHeight || scrollY > top + run + innerHeight
-      if (!settled || away || performance.now() - arrived < 300) head.current.jump(target)
+      if (!settled || away || now - arrived < 300) head.current.jump(target)
       else head.current.follow(target, dt)
       settled = true
       p.current = pace(box.cut, head.current.at)
       paint(p.current)
+      if (away) reel.current?.rest()
       if (head.current.at !== target) kick()
     }
     const kick = () => {
       if (raf) return
       if (performance.now() - before > 100) before = performance.now() - 16 // waking up: count one frame, not the pause
-      raf = requestAnimationFrame(tick)
+      raf = requestAnimationFrame((now) => {
+        arrived = Math.min(arrived, now)
+        tick(now)
+      })
+    }
+    // The keyboard goes straight to the controls: they must not be focused and still hidden while the film plays.
+    const focused = (e: FocusEvent) => {
+      if (!(e.target as Element).matches(':focus-visible')) return
+      settled = false
+      kick()
     }
 
     wake.current = kick
     measure()
     tick()
+    // Coming back, the page is put where it was just after this runs. Settle there before anything is drawn.
+    let live = true
+    queueMicrotask(() => {
+      if (!live) return
+      cancelAnimationFrame(raf)
+      tick()
+    })
     addEventListener('scroll', kick, { passive: true })
+    el.addEventListener('focusin', focused)
     const ro = new ResizeObserver(measure)
     ro.observe(pin.current!)
     ro.observe(document.body)
     return () => {
+      live = false
       cancelAnimationFrame(raf)
       removeEventListener('scroll', kick)
+      el.removeEventListener('focusin', focused)
       ro.disconnect()
       wake.current = () => {}
+      reel.current?.rest()
     }
   }, [active])
 

@@ -28,9 +28,9 @@ export function Grain({ active }: { active: boolean }) {
     })
   }, [])
 
-  // Nothing is fetched until the section is close.
+  // Nothing is fetched until the section is close, and nothing is kept once it is far behind.
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => e!.isIntersecting && setNear(true), { rootMargin: '120% 0px' })
+    const io = new IntersectionObserver(([e]) => setNear(e!.isIntersecting), { rootMargin: '120% 0px' })
     io.observe(root.current!)
     return () => io.disconnect()
   }, [])

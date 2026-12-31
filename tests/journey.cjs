@@ -16,9 +16,10 @@ const check = (group, name, ok, note = '') => {
 }
 const eq = (group, name, got, want) => check(group, name, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`)
 
-async function open(browser, options, hash = '') {
+async function open(browser, options, hash = '', before = null) {
   const ctx = await browser.newContext(options)
   const page = await ctx.newPage()
+  if (before) await page.addInitScript(before)
   page.problems = []
   page.on('console', (m) => m.type() === 'error' && page.problems.push(m.text().slice(0, 160)))
   page.on('pageerror', (e) => page.problems.push(`page: ${e.message}`))
@@ -90,7 +91,8 @@ const groups = {
       const bags = await p.locator('.tile').count()
       check('nav', `${name}: the filter shows one group of bags`, bags > 0 && bags < all && (await p.locator('.group').count()) === 1)
       await p.waitForTimeout(500)
-      await p.evaluate(() => scrollBy({ top: 260, behavior: 'instant' })); await p.waitForTimeout(150)
+      await p.evaluate(() => scrollBy({ top: 260, behavior: 'instant' }))
+      await p.locator('[data-product="weekender"]').scrollIntoViewIfNeeded(); await p.waitForTimeout(150)
       const before = await p.evaluate(() => scrollY)
       await p.locator('[data-product="weekender"]').click(); await p.waitForSelector('.product')
       eq('nav', `${name}: product opens at the top`, await p.evaluate(() => scrollY), 0)
@@ -171,6 +173,32 @@ const groups = {
       eq('stage', `${name}: no errors`, p.problems, [])
       await p.context().close()
     }
+  },
+  // Phones close a page that holds too many decoded pictures, so what is held is counted.
+  async light(b) {
+    const p = await open(b, PHONE, '', () => {
+      window.held = { now: 0, peak: 0, snapshots: 0 }
+      const make = window.createImageBitmap.bind(window), close = ImageBitmap.prototype.close
+      window.createImageBitmap = async (...a) => { const x = await make(...a); held.peak = Math.max(held.peak, ++held.now); return x }
+      ImageBitmap.prototype.close = function () { if (this.width) held.now--; close.call(this) }
+      const change = document.startViewTransition?.bind(document)
+      if (change) document.startViewTransition = (f) => { held.snapshots++; return change(f) }
+    })
+    await p.waitForSelector('canvas[data-ready]', { state: 'attached' }); const run = await p.evaluate(() => document.querySelector('.stage').offsetHeight - innerHeight)
+    for (let i = 1; i <= 20; i++) { await p.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), (run * i) / 20); await p.waitForTimeout(90) }
+    const film = await p.evaluate(() => held.peak); check('light', 'the film holds only the frames around the playhead', film > 0 && film <= 14, film)
+    const ids = await p.evaluate(() => [...new Set([...document.querySelectorAll('.collection [data-product]')].map((e) => e.dataset.product))])
+    check('light', 'the whole collection is there', ids.length >= 21, ids.length)
+    for (const id of ids) {
+      await p.locator(`.collection a[href="#${id}"]`).first().tap(); await p.waitForSelector('.product h1', { timeout: 5000 })
+      if (!(await p.evaluate((i) => location.hash === '#' + i, id))) check('light', `${id} opens`, false)
+      if (id === ids[0]) { await p.waitForTimeout(200); eq('light', 'nothing of the film is held behind a product', await p.evaluate(() => held.now), 0) }
+      await p.goBack(); await p.waitForSelector('.product', { state: 'detached' })
+    }
+    await p.waitForTimeout(700)
+    eq('light', 'no page-sized snapshots on a phone, and no copy left behind', await p.evaluate(() => [held.snapshots, document.querySelectorAll('body > img').length]), [0, 0])
+    eq('light', 'no errors', p.problems, [])
+    await p.context().close()
   },
   async keys(b) {
     const p = await open(b, DESK)

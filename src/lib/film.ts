@@ -87,8 +87,11 @@ export function frameTransform(p: number, box: { fit: number; lift: number }): s
   return `translate3d(0,${(-box.lift * c).toFixed(1)}px,0) scale(${(box.fit + (1.03 - box.fit) * c).toFixed(4)})`
 }
 
-/** Frames kept decoded around the playhead. Phones drop decoded pictures, and decoding one mid-scroll drops a frame. */
-const AHEAD = 7
+/**
+ * Frames kept decoded around the playhead. The rest stay compressed: a decoded frame is over a hundred times larger,
+ * and a phone closes a page that holds too many.
+ */
+const AHEAD = 6
 const BEHIND = 2
 /** Frames further apart than this are too different to be drawn as one. */
 const NEAR = 4
@@ -100,8 +103,18 @@ interface Frame {
   p: number
   /** Where the leather sits in it. See studio/pace.py. */
   warp: Warp
-  picture?: HTMLImageElement
+  file?: Blob
 }
+
+type Picture = ImageBitmap | HTMLImageElement
+async function decode(file: Blob): Promise<Picture> {
+  if (typeof createImageBitmap === 'function') return createImageBitmap(file)
+  const img = new Image()
+  img.src = URL.createObjectURL(file)
+  await img.decode().finally(() => URL.revokeObjectURL(img.src))
+  return img
+}
+const release = (p: Picture): void => void ('close' in p && p.close())
 
 /** The map that carries a picture from where the leather was to where it is now: `to` after the inverse of `from`. */
 export function carry(from: Warp, to: Warp): Warp {
@@ -126,13 +139,13 @@ export function carry(from: Warp, to: Warp): Warp {
  */
 export class Reel {
   private frames: Frame[] = []
-  private readonly ready = new Map<number, ImageBitmap>()
+  private readonly ready = new Map<number, Picture>()
   private readonly decoding = new Set<number>()
   private readonly ctx: CanvasRenderingContext2D | null
   private readonly request = new AbortController()
   private shown = ''
   private wanted: number
-  private near = 0
+  private resting = false
   private heading = 1
   private alive = true
   private readonly canvas: HTMLCanvasElement
@@ -180,53 +193,59 @@ export class Reel {
     let at = 4 + count * HEAD
     for (const { frame, length } of list) {
       if (!(await upTo(at + length))) return
-      await this.add(frame, new Blob([bytes.slice(at, at + length)], { type: 'image/webp' }))
+      frame.file = new Blob([bytes.slice(at, at + length)], { type: 'image/webp' })
       if (!this.alive) return
+      if (!this.resting) this.prepare()
       at += length
     }
   }
 
-  private async add(frame: Frame, picture: Blob): Promise<void> {
-    const img = new Image()
-    img.decoding = 'async'
-    img.src = URL.createObjectURL(picture)
-    try {
-      await img.decode()
-    } catch {
-      return URL.revokeObjectURL(img.src) // a damaged frame is skipped; its neighbours cover for it
-    }
-    if (!this.alive) return URL.revokeObjectURL(img.src)
-    frame.picture = img
-    this.draw(this.wanted)
+  /** The last frame at or before the wanted position. */
+  private here(): number {
+    let k = 0
+    while (k < this.frames.length - 1 && this.frames[k + 1]!.p <= this.wanted) k++
+    return k
   }
 
-  /** Decodes the frames about to be needed, those ahead of the scroll first, and lets go of the ones left behind. */
-  private prepare(): void {
-    if (typeof createImageBitmap !== 'function') return
-    const useful = (i: number) => (i - this.near) * this.heading <= AHEAD + 1 && (this.near - i) * this.heading <= BEHIND + 1
-    for (const [i, bitmap] of this.ready) {
-      if (!useful(i)) {
-        bitmap.close()
-        this.ready.delete(i)
-      }
+  /** The arrived frames worth holding decoded, nearest first: more of them on the side the scroll is heading. */
+  private useful(): number[] {
+    const { frames, heading } = this
+    const k = this.here()
+    const side = (from: number, step: number, most: number) => {
+      const out: number[] = []
+      for (let i = from; i >= 0 && i < frames.length && out.length < most; i += step) if (frames[i]!.file) out.push(i)
+      return out
     }
-    for (let d = 0; d <= AHEAD; d++) {
-      for (const i of d && d <= BEHIND ? [this.near + d * this.heading, this.near - d * this.heading] : [this.near + d * this.heading]) {
-        const img = this.frames[i]?.picture
-        if (!img || this.ready.has(i) || this.decoding.has(i)) continue
-        if (this.decoding.size >= 4) return
-        this.decoding.add(i)
-        createImageBitmap(img)
-          .then((bitmap) => {
-            if (this.alive && useful(i)) this.ready.set(i, bitmap)
-            else bitmap.close()
-          })
-          .catch(() => {}) // the plain picture is drawn instead
-          .finally(() => {
-            this.decoding.delete(i)
-            if (this.alive) this.prepare()
-          })
-      }
+    const up = side(k + 1, 1, heading > 0 ? AHEAD : BEHIND)
+    const down = side(k, -1, heading > 0 ? BEHIND : AHEAD)
+    return [...up, ...down].sort((a, b) => Math.abs(a - k - 0.5) - Math.abs(b - k - 0.5))
+  }
+
+  private prepare(): void {
+    const useful = this.useful()
+    for (const [i, picture] of this.ready) {
+      if (useful.includes(i)) continue
+      release(picture)
+      this.ready.delete(i)
+    }
+    for (const i of useful) {
+      if (this.ready.has(i) || this.decoding.has(i)) continue
+      if (this.decoding.size >= 3) return
+      this.decoding.add(i)
+      decode(this.frames[i]!.file!)
+        .then((picture) => {
+          if (!this.alive || this.resting || !this.useful().includes(i)) return release(picture)
+          this.ready.set(i, picture)
+          this.paint()
+        })
+        .catch(() => {
+          const frame = this.frames[i]
+          if (frame) delete frame.file // a damaged frame is skipped; its neighbours cover for it
+        })
+        .finally(() => {
+          this.decoding.delete(i)
+          if (this.alive && !this.resting) this.prepare()
+        })
     }
   }
 
@@ -242,18 +261,26 @@ export class Reel {
   draw(p: number): void {
     if (p !== this.wanted) this.heading = p > this.wanted ? 1 : -1
     this.wanted = p
-    const { ctx, frames, canvas } = this
-    if (!ctx || !frames.length) return
-    let k = 0
-    while (k < frames.length - 1 && frames[k + 1]!.p <= p) k++
-    this.near = k
-    let i = k
-    while (i >= 0 && !frames[i]!.picture) i--
-    let j = k + 1
-    while (j < frames.length && !frames[j]!.picture) j++
+    this.resting = false
+    this.paint()
+    this.prepare()
+  }
+
+  /** Lets go of every decoded frame while the film is out of sight. The picture on the canvas stays. */
+  rest(): void {
+    this.resting = true
+    for (const picture of this.ready.values()) release(picture)
+    this.ready.clear()
+  }
+
+  private paint(): void {
+    const { ctx, frames, canvas, ready, wanted: p } = this
+    if (!ctx || !ready.size) return
+    const k = this.here()
+    const i = Math.max(-1, ...[...ready.keys()].filter((n) => n <= k))
+    const j = Math.min(frames.length, ...[...ready.keys()].filter((n) => n > k))
     const a = frames[i]
     const b = frames[j]
-    if (!a && !b) return
     const parts: [number, number][] = [] // which frames, and how much of each
     if (a && b && j - i <= NEAR) {
       const t = clamp01((p - a.p) / (b.p - a.p))
@@ -264,7 +291,9 @@ export class Reel {
     if (key !== this.shown) {
       const first = !this.shown
       this.shown = key
-      const { naturalWidth: w, naturalHeight: h } = (a ?? b)!.picture!
+      const some = ready.get(a ? i : j)!
+      const w = 'naturalWidth' in some ? some.naturalWidth : some.width
+      const h = 'naturalHeight' in some ? some.naturalHeight : some.height
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
         canvas.height = h
@@ -275,7 +304,7 @@ export class Reel {
       const now = this.warpAt(p, k)
       const place = (n: number, share: number) => {
         ctx.globalAlpha = share
-        ctx.drawImage(this.ready.get(n) ?? frames[n]!.picture!, 0, 0, w, h)
+        ctx.drawImage(ready.get(n)!, 0, 0, w, h)
       }
       if (parts.length === 1) place(parts[0]![0], 1)
       else {
@@ -302,16 +331,13 @@ export class Reel {
       }
       if (first) this.onFirstPaint()
     }
-    this.prepare()
   }
 
   stop(): void {
     this.alive = false
     this.request.abort()
-    for (const { picture } of this.frames) if (picture) URL.revokeObjectURL(picture.src)
+    this.rest()
     this.frames = []
-    for (const bitmap of this.ready.values()) bitmap.close()
-    this.ready.clear()
   }
 }
 /** Bytes that describe one frame at the head of a pack. */

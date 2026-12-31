@@ -41,7 +41,7 @@ file names and the site needs no other change.
 | Closing scene | `public/media/travel-wide.webp`, `travel-tall.webp` | 1800 × 1012 and 1000 × 1250 |
 | Leather close-ups | `public/media/grain/<calf, pebble or croc>-<wide or tall>-<0 to 3>.webp` | "Move the light": the same view under four lamps, left to right |
 | Homepage film | `public/media/film/<wide or tall>-<colour>.bin` | One file for each film, made by `studio/pack.py` from numbered frames, 1280 × 720 and 640 × 1138, transparent |
-| Film, two still frames | `public/media/film/<wide or tall>/<colour>/<number>.webp` | Shown when a visitor prefers reduced motion |
+| Film, two still frames | `public/media/film/<wide or tall>/<colour>-<edge or fold>.webp` | Shown when a visitor prefers reduced motion |
 | Film, first and last frames | `public/media/film/<wide or tall>/<colour>-<open or close>.webp` | 2200 × 1238 and 1170 × 2080, transparent |
 
 `npm test` fails and names the file if a picture the site needs is missing.
@@ -85,7 +85,8 @@ python film.py wide cognac out/film 1280 720 16     # one cut of the film
 python grain.py calf cognac wide out/grain 1600 900 14   # the leather close-ups
 python scenes.py travel_wide out/scene/wide.png 1800 1012 24
 python export.py out ../public/media                # clean up and convert
-python pack.py ../public/media                      # join each film into one file
+python pace.py                                      # measure the camera path; sets how scrolling is paced
+python pack.py FRAMES_DIR ../public/media           # join each film into one file, with its two still frames
 ```
 
 ## Fonts
