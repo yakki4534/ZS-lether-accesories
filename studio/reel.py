@@ -18,7 +18,7 @@ CAMERA = PchipInterpolator(*zip((0, .055), (1.1, .093), (2.6, .20), (3.7, .285),
 # where in the film, how far down the picture sits: up in close views, to leave the words their place
 DOWN = PchipInterpolator(*zip((0, 40), (.055, 30), (.093, -40), (.12, -120), (.24, -230), (.43, -230), (.54, -60), (.66, -10), (.81, 100), (.90, 110)))
 # name: comes in, is all there, starts to leave, gone (seconds)
-WORDS = {"open": (-1, -.5, 1.2, 1.65), "edge": (3.2, 3.9, 5.4, 6.0), "fold": (6.8, 7.4, 8.4, 8.9), "rest": (9.9, 10.6, 98, 99), "logo": (10.3, 11.0, 98, 99)}
+WORDS = {"open": (-1, -.5, 1.2, 1.65), "edge": (3.2, 3.9, 5.4, 6.0), "fold": (6.6, 7.2, 8.05, 8.5), "rest": (9.9, 10.6, 98, 99), "logo": (10.3, 11.0, 98, 99)}
 GROUND = [(0, (0x15, 0x14, 0x12)), (.34, (0x3a, 0x28, 0x1f)), (.68, (0xb9, 0x9c, 0x7c)), (1, (0xf6, 0xf3, 0xed))]   # as in src/lib/film.ts
 SHOT = positions("tall")
 # The card drops in faster than the leather moves, so between two of the film's frames it would be seen twice. While it does, the Reel has a frame of its own for every picture.
@@ -66,6 +66,8 @@ def film(t):
     near = 1 + .035 * float(ss(9.8, LENGTH + 1.5, t))             # never quite still while the logo is up
     place = np.array([[W * near, 0, W * (1 - near) / 2], [0, W * near * 1334 / 750, float(DOWN(p)) + 700 * (1 - near)], [0, 0, 1]])
     out = 0
+    if CARD[0] < p < CARD[-1]:
+        share = round(share)                                       # one frame at a time here, or the card's edge has a halo
     for i, s in ((k, 1 - share), (k + 1, share)):
         if s > .001:
             im = picture(i)
