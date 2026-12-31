@@ -10,8 +10,8 @@ export const chip = (leather: LeatherId) => `./media/leather/${leather}.webp`
 export type Cut = 'wide' | 'tall'
 /** The film's shape. Frames are RGBA so the page colour can change behind the picture; each pack knows its own size and frame count. */
 export const film = {
-  wide: { width: 1280, height: 720 },
-  tall: { width: 640, height: 1138 },
+  wide: { width: 1440, height: 810 },
+  tall: { width: 750, height: 1334 },
 } as const
 /** Finishes whose whole film has been shot. The others show their opening and closing pictures instead. */
 const FILMED: readonly string[] = ['cognac', 'espresso', 'black']

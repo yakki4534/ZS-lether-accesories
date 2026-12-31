@@ -44,8 +44,6 @@ supplier price or supplier photograph on the site.
 - The journeys run in Chromium. Every product page was also opened in WebKitGTK, which shares Safari's engine but is not
   Safari. Not checked on a real iPhone or with a screen reader.
 - Render itself has not been used: `RENDER.md` and `render.yaml` are prepared, and the build was served locally with the same headers.
-- The opening film still uses the first set of materials, at 1280 x 720 and 640 x 1138. `studio/film.py` is set up for a
-  sharper, longer version (80 and 68 frames); after rendering it, change the sizes and frame counts in `src/data/media.ts`.
 - Products, prices, dimensions, the founders and all contact details are samples.
 
 ## Next
